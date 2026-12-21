@@ -1,0 +1,44 @@
+﻿Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    72, Skipped:     0, Total:    72, Duration: 79 ms - ElevationScale.Core.Tests.dll (net8.0)
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll (.NETFramework,Version=v4.8)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    86, Skipped:     0, Total:    86, Duration: 1 s - ElevationScale.Core.Tests.dll (net48)
+ORDCN2025
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.32
+C874D6D051C6278AB6F9516BDBF298BB93A9DC4390EBBFE4114A5F2C32C0D8D3 ElevationScale.Core.dll
+06FA2B5EE373F45AD4859D9B4966D8105BD4C709B20E8DA1525156DAF772E95A ElevationScale.Ord.dll
+2E915E6B8411937115B597827ADABD0B2C25F756F3E7135C1D6668D0133A8BDF ElevationScale.UI.dll
+ORD2026
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.35
+0674F9178CBC853E9384184D1894AC589A13A28F85828609C382C4B5C7EF193B ElevationScale.Core.dll
+7DFF3ED9A90F32A5E97EA289A81785874922D9815ACA3AFA7218778F0E96B6FF ElevationScale.Ord.dll
+237275C6BD79D0CEE74CD6A39A6FA3A4F912C1180E3EFD2531445E9E300ED7D0 ElevationScale.UI.dll
+MS2026
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.34
+71A74DD303DBF87D83FC75AD0CF5231C998DD8468BD4CF9479C7BA441AC666E5 ElevationScale.Core.dll
+7D4817A350C4F17216043A57EE7AAD78C22114145A77A5E39EFA1CF6D8127BA9 ElevationScale.Ord.dll
+DD6FA8780CCF2E526A06A9152595354AEB376E941D36C8EACD656C5C092F22ED ElevationScale.UI.dll

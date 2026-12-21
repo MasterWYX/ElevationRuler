@@ -283,6 +283,7 @@ namespace ElevationScale.Ord.Tools
                         dgnKey: Host.DgnKey,
                         templateCatalogLoader: ElementTemplateService.ReadCatalog,
                         textStyles: HostTextStyleCatalog.ReadAll(),
+                        resolveTypeface: HostTextStyleCatalog.PreviewFont,
                         statusSink: Host.Status))
                     {
                         if (dlg.ShowDialog() == DialogResult.OK)

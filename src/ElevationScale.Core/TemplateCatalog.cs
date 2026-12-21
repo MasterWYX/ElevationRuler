@@ -49,7 +49,7 @@ namespace ElevationScale.Core
     public static class TemplateCatalog
     {
         public const string Empty = "";
-        public const string ActiveStyleText = "使用当前活动元素样式";          // 管理器、Tool 4 构造参数、Tool 6
+        public const string ActiveStyleText = "激活样式";
         public const string InheritSourceText = "不使用模板（继承源元素）";    // Tool 7（13.7）
 
         public static List<string> Distinct(IEnumerable<string> fullPaths)

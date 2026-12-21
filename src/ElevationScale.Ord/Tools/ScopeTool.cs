@@ -85,7 +85,6 @@ namespace ElevationScale.Ord.Tools
         void RebuildPanel()
         {
             var panel = new ToolSettingsPanel();
-            var lib = LibraryProvider.Current;
 
             if (IsTool5)
             {
@@ -131,7 +130,7 @@ namespace ElevationScale.Ord.Tools
                 if (_t5.ShowsTargetDefinition)
                 {
                     var defPicker = new DefinitionTreePicker { AllowEmpty = true, EmptyText = "（请选择目标定义）" };
-                    defPicker.LoadDefinitions(lib.Definitions);
+                    defPicker.LoadDefinitions(LibraryProvider.Current.Definitions);
                     defPicker.SelectedDefinition = _t5.ReplaceTarget;
                     defPicker.SelectedDefinitionChanged += (s, e) =>
                     {
@@ -213,19 +212,16 @@ namespace ElevationScale.Ord.Tools
 
         protected override bool OnDataButton(DgnButtonEvent ev)
         {
-            var models = Host.EnumerateModelDescriptors();
-            var hit = Pick(ev);
-
             if (IsTool5)
             {
-                var lib = LibraryProvider.Current;
                 if (_t5.Stage == "RANGE" || _t5.Stage == "S2")
                 {
-                    _t5.Execute(models, lib);
+                    _t5.Execute(Host.EnumerateModelDescriptors(), LibraryProvider.Current);
                     Preview.Clear();
                 }
                 else if (_t5.Stage == "S1")
                 {
+                    var hit = Pick(ev);
                     if (hit.Ruler != null && hit.Ruler.Assessment.Editable && hit.Ruler.Model == Host.ActiveModel)
                     {
                         if (_t5.SelectedRulers.RemoveAll(hit.Ruler.SameLocalInstance) == 0) _t5.SelectedRulers.Add(hit.Ruler);
@@ -241,10 +237,11 @@ namespace ElevationScale.Ord.Tools
             {
                 if (_t68.Stage == "RANGE")
                 {
-                    OpenConfirmAndRunIfAccepted(models);
+                    OpenConfirmAndRunIfAccepted(Host.EnumerateModelDescriptors());
                 }
                 else if (_t68.Stage == "S1")
                 {
+                    var hit = Pick(ev);
                     if (hit.Ruler != null && hit.Ruler.Assessment.DeleteEligible && hit.Ruler.Model == Host.ActiveModel)
                     {
                         if (_t68.SelectedRulers.RemoveAll(hit.Ruler.SameLocalInstance) == 0) _t68.SelectedRulers.Add(hit.Ruler);

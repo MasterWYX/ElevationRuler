@@ -88,7 +88,8 @@ namespace ElevationScale.UI
             Func<string, bool> templateExists = null,
             Func<string, bool> textStyleExists = null,
             Action<string> statusSink = null,
-            Action<string> messageSink = null)
+            Action<string> messageSink = null,
+            Func<string, PreviewTypeface> resolveTypeface = null)
         {
             _lib = lib ?? throw new ArgumentNullException(nameof(lib));
             _mode = mode;
@@ -108,12 +109,16 @@ namespace ElevationScale.UI
             Font = SystemFonts.MessageBoxFont;
             StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = false;
+            MaximizeBox = false;
+            SizeGripStyle = SizeGripStyle.Hide;
             ShowInTaskbar = false;
             ClientSize = new Size(LogicalToDeviceUnits(580), LogicalToDeviceUnits(560));
-            MinimumSize = new Size(LogicalToDeviceUnits(520), LogicalToDeviceUnits(420));
+            MinimumSize = new Size(LogicalToDeviceUnits(520), 0);
 
             _params = new ParamPanel(templateCatalogLoader, textStyles) { Dock = DockStyle.Fill, AutoScroll = true };
             _preview.Height = LogicalToDeviceUnits(180);
+            _preview.ResolveTypeface = resolveTypeface;
+            _preview.ReportStyleIssue = statusSink;
 
             var leftTreeHost = new Panel { Dock = DockStyle.Fill };
             leftTreeHost.Controls.Add(_tree);
@@ -148,7 +153,12 @@ namespace ElevationScale.UI
             int minLeft = LogicalToDeviceUnits(180);
             int minRight = LogicalToDeviceUnits(300);
             int defSplit = LogicalToDeviceUnits(220);
-            Load += (s, e) => ApplySplitterBounds(minLeft, minRight, SessionMemory.Instance.Get(_dgnKey, "t1", "split", defSplit));
+            Load += (s, e) =>
+            {
+                ApplySplitterBounds(minLeft, minRight, SessionMemory.Instance.Get(_dgnKey, "t1", "split", defSplit));
+                FitParameterHeight();
+            };
+            DpiChanged += (s, e) => BeginInvoke((Action)FitParameterHeight);
             _split.SplitterMoved += (s, e) =>
             {
                 if (IsHandleCreated)
@@ -178,6 +188,31 @@ namespace ElevationScale.UI
                 if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0)
                     _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
                 ShowSelectedNode();
+            }
+        }
+
+        void FitParameterHeight()
+        {
+            if (IsDisposed) return;
+            var right = _params.Parent;
+            int content = _params.GetPreferredSize(new Size(_params.Width, 0)).Height
+                + right.Padding.Vertical + _action.Parent.GetPreferredSize(Size.Empty).Height;
+            int outer = Math.Min(Screen.FromControl(this).WorkingArea.Height, content + Height - ClientSize.Height);
+            MaximumSize = Size.Empty;
+            MinimumSize = new Size(MinimumSize.Width, outer);
+            MaximumSize = new Size(SystemInformation.MaxWindowTrackSize.Width, outer);
+            Height = outer;
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != 0x0084) return; // WM_NCHITTEST
+            switch (m.Result.ToInt32())
+            {
+                case 12: case 15: m.Result = (IntPtr)18; break; // 上下边缘不允许缩放
+                case 13: case 16: m.Result = (IntPtr)10; break;
+                case 14: case 17: m.Result = (IntPtr)11; break;
             }
         }
 
@@ -273,11 +308,11 @@ namespace ElevationScale.UI
 
         public List<RulerDefinition> VisibleLevel3Definitions()
         {
-            if (_tree.Nodes.Count == 0 || !_tree.Visible) return new List<RulerDefinition>();
+            if (_tree.Nodes.Count == 0 || !_tree.Nodes[0].IsExpanded) return new List<RulerDefinition>();
             var list = new List<RulerDefinition>();
             foreach (TreeNode cat in _tree.Nodes[0].Nodes)
             {
-                if (!cat.IsExpanded && (_search.Text ?? "").Trim().Length == 0) continue;
+                if (!cat.IsExpanded) continue;
                 foreach (TreeNode dn in cat.Nodes)
                     if (dn.Tag is RulerDefinition d) list.Add(d);
             }
@@ -286,12 +321,9 @@ namespace ElevationScale.UI
 
         public void SelectWithModifiers(string definitionId, Keys modifiers)
         {
-            var visible = _tree.Nodes.Count > 0
-                ? Flatten(_tree.Nodes[0]).Where(n => n.Tag is RulerDefinition).Select(n => (RulerDefinition)n.Tag).ToList()
-                : new List<RulerDefinition>();
-
             if ((modifiers & Keys.Shift) != 0 && !string.IsNullOrEmpty(_anchorId))
             {
+                var visible = VisibleLevel3Definitions();
                 int i0 = visible.FindIndex(d => d.DefinitionId == _anchorId);
                 int i1 = visible.FindIndex(d => d.DefinitionId == definitionId);
                 if (i0 >= 0 && i1 >= 0)

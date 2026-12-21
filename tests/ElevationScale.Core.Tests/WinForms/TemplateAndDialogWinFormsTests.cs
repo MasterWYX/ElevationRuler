@@ -25,15 +25,15 @@ public class TemplateAndDialogWinFormsTests
                 @"Road\Cut\Main",
             });
 
-            // 初始空值显示“使用当前活动元素样式”
             Assert.Equal("", picker.SelectedPath);
-            Assert.Equal("使用当前活动元素样式", picker.DisplayText);
+            Assert.Equal("激活样式", picker.DisplayText);
 
             // 选中 Road\Fill\Main 后打开下拉，父节点 Road、Fill 均自动展开，且与 Road\Cut\Main 为两个不同叶节点
             picker.SelectedPath = @"Road\Fill\Main";
             picker.BuildTreeAndSelectCurrent();
 
-            Assert.Equal(2, picker.Tree.Nodes.Count); // [0] = 使用当前活动元素样式, [1] = Road
+            Assert.Equal(2, picker.Tree.Nodes.Count);
+            Assert.Equal("激活样式", picker.Tree.Nodes[0].Text);
             Assert.Equal("", picker.Tree.Nodes[0].Tag);
             var road = picker.Tree.Nodes[1];
             Assert.Null(road.Tag);
@@ -65,10 +65,10 @@ public class TemplateAndDialogWinFormsTests
             picker.BuildTreeAndSelectCurrent();
             Assert.NotNull(TemplateTreePicker.FindNodeByPath(picker.Tree.Nodes, @"Road\Fill\Main"));
 
-            // 提交空选项回到“使用当前活动元素样式”，全程 0 次 DGN 写入
+            // 提交空选项，全程 0 次 DGN 写入
             Assert.True(picker.HandleActivateNode(picker.Tree.Nodes[0]));
             Assert.Equal("", picker.SelectedPath);
-            Assert.Equal("使用当前活动元素样式", picker.DisplayText);
+            Assert.Equal("激活样式", picker.DisplayText);
             Assert.Equal(0, dgnWrites);
         }
     }

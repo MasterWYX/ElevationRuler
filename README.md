@@ -36,12 +36,15 @@ python verify/static_check.py
 ## 3. 部署与键入命令
 
 1. 配置变量（`DEP-01` / `EL-02`）：将 `CIMROADS_ELEVATION_SCALEBAR_DEFFILE` 设为当前有效 XML 定义库的完整文件路径（含 `.xml` 文件名）。
+   - `V-60`：在 ORD 配置变量对话框检查展开值。该变量不是开关，不能填 `1`、目录或不存在的文件。若在外部修改了个人配置，先保存工作并重新启动 ORD，使新值生效。
+   - `V-61`：库中没有可用定义，可先用 `ELEVSCALE MANAGER` 创建。`V-64`：库结构损坏，应先备份并核对原文件，不要覆盖。
 2. 在对应宿主中加载插件：
    ```text
-   MDL LOAD D:\WYX-AI Study\ElevationRuler\dist\ORD2026\ElevationScale.Ord.dll
+   MDL LOAD "D:\WYX-AI Study\ElevationRuler\dist\ORD2026\ElevationScale.Ord.dll"
    ```
    （ORD 中国版 2025 加载 `dist\ORDCN2025\ElevationScale.Ord.dll`，MicroStation 2026 加载 `dist\MS2026\ElevationScale.Ord.dll`）
-3. 8 个工具键入命令（`commands.xml`）：
+3. 运行 `ELEVSCALE CHECK`，在消息中心检查实际加载的程序集路径和模块 ID、活动模型、UOR/m、定义库展开值和状态、模板目录数量及读取耗时。该命令不写 DGN，也不创建或修复 XML。
+4. 8 个工具键入命令（`commands.xml`）：
    - **Tool 1 高程标尺管理器**：`ELEVSCALE MANAGER`
    - **Tool 2 线转高程标尺**：`ELEVSCALE LINE`
    - **Tool 3 绘制高程标尺**：`ELEVSCALE DRAW`

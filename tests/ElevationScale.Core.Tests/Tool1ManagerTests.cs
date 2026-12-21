@@ -26,6 +26,34 @@ public class Tool1ManagerTests
     }
 
     [Fact]
+    public void TC_EL_02_MissingLibraryBlocksOnlyDependentOperations()
+    {
+        var lib = DefinitionLibrary.Open("1", new MemFs { ExistsFlag = false });
+        foreach (var tool in new[] { 1, 2, 3, 5 })
+            Assert.Equal((Availability.Disabled, "V-60"), LibraryGate.Check(lib, tool));
+        Assert.Equal((Availability.Disabled, "V-60"), LibraryGate.Check(lib, 4, "in"));
+        Assert.Equal((Availability.NoWriteOnly, "V-60"), LibraryGate.Check(lib, 4, "cp"));
+        foreach (var tool in new[] { 6, 7, 8 })
+        {
+            Assert.False(LibraryGate.RequiresLibrary(tool));
+            Assert.Equal(Availability.Available, LibraryGate.Check(null, tool).Availability);
+        }
+        foreach (var mode in new[] { "se", "br", "od", "np" })
+            Assert.Equal(Availability.Available, LibraryGate.Check(null, 4, mode).Availability);
+    }
+
+    [Fact]
+    public void TC_EL_03_EmptyWritableLibraryAllowsCreatingDefinitionsButNotUsingThem()
+    {
+        var (lib, _) = MakeLib();
+        Assert.Equal(Availability.Available, LibraryGate.Check(lib, 1).Availability);
+        Assert.Equal(Availability.Available, LibraryGate.Check(lib, 4, "in").Availability);
+        Assert.Equal(Availability.Available, LibraryGate.Check(lib, 4, "cp").Availability);
+        foreach (var tool in new[] { 2, 3, 5 })
+            Assert.Equal((Availability.Disabled, "V-61"), LibraryGate.Check(lib, tool));
+    }
+
+    [Fact]
     public void TC_T1_06_SecondarySuggestedNames_IncrementWithoutStacking()
     {
         int seq = 0;

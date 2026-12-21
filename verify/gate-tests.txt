@@ -1,0 +1,35 @@
+﻿Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    72, Skipped:     0, Total:    72, Duration: 105 ms - ElevationScale.Core.Tests.dll (net8.0)
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll (.NETFramework,Version=v4.8)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    84, Skipped:     0, Total:    84, Duration: 1 s - ElevationScale.Core.Tests.dll (net48)
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.32
+ORDCN2025 SHA256 C07BC46EA0A99EDF72E37B5943DCE2F9C12618CC64E75A24508C3F445B74FD20
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.39
+ORD2026 SHA256 09CC745F678AC22720CC4B4814FFD3491B81AA75C3A75B422B1C18E284B44C25
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.38
+MS2026 SHA256 5BEFA5F50F728DB5ABC4C602C4E766AFC2A89B494324FDCB764073B69750785A

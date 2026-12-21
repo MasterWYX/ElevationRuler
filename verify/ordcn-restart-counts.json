@@ -1,0 +1,23 @@
+﻿{
+  "connected": true,
+  "readOnly": true,
+  "processId": 2592,
+  "bridgeVersion": "0.3.0",
+  "dgnPath": "C:\\Users\\WYX\\Desktop\\elevation ruler.dgn",
+  "activeModelName": "Default",
+  "sampledAt": "2026-12-21T14:51:54.0732098Z",
+  "snapshotAgeMs": 11,
+  "models": [
+    {
+      "id": "0",
+      "name": "Default",
+      "description": "Master Model",
+      "is3d": true,
+      "isActive": true,
+      "graphicElementCount": 0
+    }
+  ],
+  "graphicElementCount": 0,
+  "scope": "Non-deleted graphic elements yielded by each model's GetGraphicElements; no reference traversal or recursive component expansion; excludes control/dictionary elements.",
+  "includesReferences": false
+}

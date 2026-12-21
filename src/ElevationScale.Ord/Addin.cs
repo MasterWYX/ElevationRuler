@@ -106,6 +106,35 @@ namespace ElevationScale.Ord
 
         public static bool IsManagerOpen => _openManager != null && !_openManager.IsDisposed && _openManager.Visible;
 
+        public static void Check(string unparsed)
+        {
+            var host = OrdHost.Instance;
+            var lines = new List<string>();
+            try
+            {
+                foreach (var assembly in new[] { typeof(Keyins).Assembly, typeof(DefinitionLibrary).Assembly, typeof(ManagerForm).Assembly })
+                    lines.Add($"{assembly.Location}（{assembly.ManifestModule.ModuleVersionId}）");
+                var model = Session.Instance.GetActiveDgnModel();
+                if (model == null) throw new InvalidOperationException("没有活动模型");
+                lines.Add($"{host.DgnKey} | {model.ModelName} | UOR/m = {model.GetModelInfo().UorPerMeter:R}");
+                var library = LibraryProvider.ReadConfigured();
+                lines.Add($"{DefinitionLibrary.ConfigVariable} = {library.Path ?? "(未定义)"}");
+                lines.Add($"定义库：{library.State}，定义数：{library.Definitions.Count}，{library.StateMessageId}");
+                if (library.State == LibraryState.Missing)
+                    lines.Add("请指定现有 XML 定义库的完整文件路径，不能填 1 或目录。");
+            }
+            catch (Exception ex) { lines.Add("宿主或定义库检查失败：" + ex.Message); }
+            try
+            {
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var paths = ElementTemplateService.ReadCatalog();
+                timer.Stop();
+                lines.Add($"元素模板：{paths.Count} 条，读取耗时 {timer.Elapsed.TotalMilliseconds:F2} ms");
+            }
+            catch (TemplateCatalogException ex) { lines.Add(ex.Message); }
+            host.Message(string.Join(Environment.NewLine, lines));
+        }
+
         static bool GuardToolStart(int tool, string mode = null)
         {
             if (IsManagerOpen)
@@ -114,8 +143,8 @@ namespace ElevationScale.Ord
                 _openManager.Activate();
                 return false;
             }
-            var lib = LibraryProvider.Current;
-            var (avail, msg) = LibraryGate.Check(lib, tool, mode);
+            if (!LibraryGate.RequiresLibrary(tool, mode)) return true;
+            var (avail, msg) = LibraryGate.Check(LibraryProvider.Current, tool, mode);
             if (avail == Availability.Disabled)
             {
                 if (msg != null) OrdHost.Instance.Status(Messages.Format(msg));
@@ -146,6 +175,7 @@ namespace ElevationScale.Ord
                 dgnKey: OrdHost.Instance.DgnKey,
                 templateCatalogLoader: ElementTemplateService.ReadCatalog,
                 textStyles: HostTextStyleCatalog.ReadAll(),
+                resolveTypeface: HostTextStyleCatalog.PreviewFont,
                 dgnSnapshotProvider: CollectExtractableSnapshotsFromDgn,
                 templateExists: ElementTemplateService.Exists,
                 textStyleExists: HostTextStyleCatalog.Exists,

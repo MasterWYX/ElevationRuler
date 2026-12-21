@@ -5,11 +5,13 @@
   </RootKeyinTable>
   <SubKeyinTables>
     <KeyinTable ID="es">
+      <Keyword CommandWord="CHECK" />
       <Keyword CommandWord="MANAGER" /><Keyword CommandWord="LINE" /><Keyword CommandWord="DRAW" /><Keyword CommandWord="EDIT" />
       <Keyword CommandWord="SYNC" /><Keyword CommandWord="REPLACE" /><Keyword CommandWord="DELETE" /><Keyword CommandWord="EXPLODE" /><Keyword CommandWord="ORTHO" />
     </KeyinTable>
   </SubKeyinTables>
   <KeyinHandlers>
+    <KeyinHandler Keyin="ELEVSCALE CHECK" Function="ElevationScale.Ord.Keyins.Check" />
     <KeyinHandler Keyin="ELEVSCALE MANAGER" Function="ElevationScale.Ord.Keyins.Manager" />
     <KeyinHandler Keyin="ELEVSCALE LINE" Function="ElevationScale.Ord.Keyins.Line" />
     <KeyinHandler Keyin="ELEVSCALE DRAW" Function="ElevationScale.Ord.Keyins.Draw" />

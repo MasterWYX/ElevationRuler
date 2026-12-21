@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
@@ -12,7 +13,7 @@ namespace ElevationScale.UI
     /// 右栏参数区（PRD 3.2 表）：
     /// - 联动灰显保留原值（T1-10）；
     /// - 标注位置切换默认对齐点（T1-13：右侧 → 左中，左侧 → 右中）；
-    /// - 元素模板采用结构树下拉（TPL-01/02，默认空 = “使用当前活动元素样式”），不设“使用元素模板”开关（T1-14）；
+    /// - 元素模板采用结构树下拉（TPL-01/02，默认空 = “激活样式”），不设“使用元素模板”开关（T1-14）；
     /// - 文字样式区分来源（当前 DGN / 参考 / DGNLib，T1-08）；
     /// - 支持任意数值输入以进行真实约束校验（如 0.3 高程增量、0 文字高度、双侧 0 宽度触发 V-160 并清除预览，T1-05）。
     /// </summary>
@@ -90,6 +91,9 @@ namespace ElevationScale.UI
             AddRow("文字样式", _tstyle);
             AddRow("文字高度(mm)", _th);
             AddRow("文字对齐点", _just);
+            // 额外高度留在空白行，避免末行标签相对下拉框向下偏移。
+            RowCount++;
+            RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             if (templateCatalogLoader != null)
                 _tpl.LoadCatalog(templateCatalogLoader);
@@ -247,16 +251,30 @@ namespace ElevationScale.UI
         }
     }
 
+    public sealed class PreviewTypeface
+    {
+        public string Family;
+        public FontStyle Style;
+        public bool Overline;
+        public string Warning;
+    }
+
     /// <summary>
     /// 样式预览框（T1-05 / T1-05-B / T4-CP-08）：
     /// - 管理器正常模式 K = 1；Tool 4 构造参数调整对话框使用当前实例 K；
     /// - 整体外包范围（含外轮廓、块/线、刻度线、文字）在框内水平竖向居中、等比缩放；
     /// - 参数非法时立即清除预览，不保留旧图；极端参数启用渲染节流保护（TECH-21）。
     /// </summary>
-    public sealed class PreviewBox : Panel
+    public sealed class PreviewBox : Panel, IMessageFilter
     {
         RulerDefinition _d;
         double _k = 1.0;
+        string _styleKey;
+        PreviewTypeface _face;
+        public Func<string, PreviewTypeface> ResolveTypeface { get; set; }
+        public Action<string> ReportStyleIssue { get; set; }
+        public double Zoom { get; private set; } = 1;
+        PointF _offset;
         public bool HasValidPreview => _d != null;
         public double PreviewK => _k;
 
@@ -266,6 +284,58 @@ namespace ElevationScale.UI
             BorderStyle = BorderStyle.FixedSingle;
             BackColor = Color.White;
             Resize += (s, e) => Invalidate();
+            AccessibleName = "标尺预览（滚轮缩放，右键复位）";
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Application.AddMessageFilter(this);
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            Application.RemoveMessageFilter(this);
+            base.OnHandleDestroyed(e);
+        }
+
+        bool IMessageFilter.PreFilterMessage(ref Message m)
+        {
+            if (m.Msg != 0x020A || !Visible || !Enabled || !IsHandleCreated) return false;
+            var form = FindForm();
+            if (form == null || !form.ContainsFocus || Control.FromChildHandle(m.HWnd)?.FindForm() != form) return false;
+            var point = PointToClient(new Point(unchecked((int)m.LParam.ToInt64())));
+            if (!ClientRectangle.Contains(point)) return false;
+            ZoomAt(point, unchecked((short)(m.WParam.ToInt64() >> 16)));
+            return true;
+        }
+
+        public void ZoomAt(Point cursor, int delta)
+        {
+            double next = Math.Max(0.1, Math.Min(32, Zoom * Math.Pow(1.2, delta / 120.0)));
+            float ratio = (float)(next / Zoom);
+            float x = cursor.X - ClientSize.Width / 2f, y = cursor.Y - ClientSize.Height / 2f;
+            _offset = new PointF(x + (_offset.X - x) * ratio, y + (_offset.Y - y) * ratio);
+            Zoom = next;
+            Invalidate();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            ZoomAt(e.Location, e.Delta);
+            if (e is HandledMouseEventArgs handled) handled.Handled = true;
+            base.OnMouseWheel(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                Zoom = 1;
+                _offset = PointF.Empty;
+                Invalidate();
+            }
+            base.OnMouseDown(e);
         }
 
         public void Show(RulerDefinition d, double k = 1.0, bool hasParseError = false)
@@ -280,6 +350,27 @@ namespace ElevationScale.UI
             var check = d.Clone();
             if (string.IsNullOrEmpty(check.Name)) check.Name = "preview";
             _d = DefinitionValidator.Validate(check).Count == 0 ? check : null;
+            if (_d != null && _d.Labels != SideOption.None && (_face == null || _styleKey != _d.TextStyle))
+            {
+                _styleKey = _d.TextStyle;
+                try
+                {
+                    _face = ResolveTypeface?.Invoke(_styleKey) ?? new PreviewTypeface { Family = Font.Name };
+                    using (var test = new Font(_face.Family ?? Font.Name, 12, _face.Style, GraphicsUnit.Pixel))
+                    {
+                        if (!string.Equals(test.Name, _face.Family, StringComparison.OrdinalIgnoreCase))
+                            _face.Warning += $"预览无法使用字体“{_face.Family}”，改用 {test.Name}。";
+                        _face.Family = test.Name;
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
+                    ex is System.Runtime.InteropServices.ExternalException)
+                {
+                    _face = new PreviewTypeface { Family = Font.Name, Style = Font.Style,
+                        Warning = $"文字样式“{_styleKey}”仅作近似预览：{ex.Message}" };
+                }
+                if (!string.IsNullOrEmpty(_face.Warning)) ReportStyleIssue?.Invoke(_face.Warning);
+            }
             Invalidate();
         }
 
@@ -288,48 +379,60 @@ namespace ElevationScale.UI
             base.OnPaint(e);
             if (_d == null || Width <= 20 || Height <= 20) return;
 
-            double len = Math.Max(0.2, _d.ElevationStep * 4.0 * _k);
+            double len = _d.ElevationStep * 4.0 * _k;
+            if (len <= 1e-9 || double.IsInfinity(len)) return;
             var members = RulerGeometry.Build(_d, new RulerPlacement { CMin = 0, CMax = len, C0 = 0, E0 = 0, K = _k });
-            double th = _d.TextHeightMm / 1000.0;
-            double vMin = -_d.LeftWidth - (_d.Ticks == SideOption.Left || _d.Ticks == SideOption.Both ? _d.LeftTickLength : 0)
-                        - (_d.Labels == SideOption.Left || _d.Labels == SideOption.Both ? _d.LabelDistance + th * 3.0 : 0);
-            double vMax = _d.RightWidth + (_d.Ticks == SideOption.Right || _d.Ticks == SideOption.Both ? _d.RightTickLength : 0)
-                        + (_d.Labels == SideOption.Right || _d.Labels == SideOption.Both ? _d.LabelDistance + th * 3.0 : 0);
-            if (vMax - vMin < 1e-6) { vMin = -0.05; vMax = 0.05; }
-
-            double w = vMax - vMin, h = len;
-            float pad = 10f;
-            double s = Math.Min((Width - 2 * pad) / w, (Height - 2 * pad) / h);
-            if (s <= 0 || double.IsInfinity(s) || double.IsNaN(s)) return;
-            float ox = (float)((Width - w * s) / 2.0 - vMin * s);
-            float oy = (float)((Height - h * s) / 2.0 + h * s);
-
-            PointF Pt(double c, double v) => new PointF(ox + (float)(v * s), oy - (float)(c * s));
             var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            float fontPx = Math.Max(6f, Math.Min(28f, (float)(th * s)));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var labels = new GraphicsPath(FillMode.Winding))
+            using (var font = new Font(_face?.Family ?? Font.Name, 100, _face?.Style ?? FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var family = font.FontFamily)
+            using (var format = StringFormat.GenericTypographic)
             using (var pen = new Pen(Color.FromArgb(31, 58, 86), 1.2f))
             using (var fillBrush = new SolidBrush(Color.FromArgb(93, 155, 209)))
             using (var textBrush = new SolidBrush(Color.FromArgb(20, 20, 20)))
-            using (var font = new Font(Font.FontFamily, fontPx, GraphicsUnit.Pixel))
             {
-                int drawn = 0;
+                double left = 0, right = 0, top = -len, bottom = 0;
                 foreach (var m in members)
                 {
-                    if (++drawn > 2500) break; // TECH-21 极端参数绘制保护
+                    if (m.Text == null)
+                    {
+                        left = Math.Min(left, Math.Min(m.V0, m.V1));
+                        right = Math.Max(right, Math.Max(m.V0, m.V1));
+                        continue;
+                    }
+                    using (var glyphs = new GraphicsPath())
+                    {
+                        glyphs.AddString(m.Text, family, (int)font.Style, 100, PointF.Empty, format);
+                        var box = glyphs.GetBounds();
+                        if (_face.Overline) glyphs.AddRectangle(new RectangleF(box.Left, box.Top - 5, box.Width, 3));
+                        box = glyphs.GetBounds();
+                        float unit = (float)(_d.TextHeightMm / 1000 / 100);
+                        float x = (float)m.V0 - unit * (box.Left + box.Width * ((int)m.Just / 3) / 2f);
+                        float y = (float)-m.C0 - unit * (box.Top + box.Height * ((int)m.Just % 3) / 2f);
+                        using (var place = new Matrix(unit, 0, 0, unit, x, y)) glyphs.Transform(place);
+                        labels.AddPath(glyphs, false);
+                    }
+                }
+                if (labels.PointCount > 0)
+                {
+                    var box = labels.GetBounds();
+                    left = Math.Min(left, box.Left);
+                    right = Math.Max(right, box.Right);
+                    top = Math.Min(top, box.Top);
+                    bottom = Math.Max(bottom, box.Bottom);
+                }
+                double s = Zoom * Math.Min((ClientSize.Width - 16) / (right - left), (ClientSize.Height - 16) / (bottom - top));
+                if (!(s > 0) || s > float.MaxValue) return;
+                float ox = (float)((ClientSize.Width - (right + left) * s) / 2 + _offset.X);
+                float oy = (float)((ClientSize.Height - (top + bottom) * s) / 2 + _offset.Y);
+                PointF Pt(double c, double v) => new PointF(ox + (float)(v * s), oy - (float)(c * s));
+                foreach (var m in members)
+                {
                     switch (m.Role)
                     {
                         case MemberRole.LeftLabel:
                         case MemberRole.RightLabel:
-                            var p = Pt(m.C0, m.V0);
-                            var sz = g.MeasureString(m.Text, font);
-                            float tx = m.Just == TextJust.RightTop || m.Just == TextJust.RightMiddle || m.Just == TextJust.RightBottom ? p.X - sz.Width
-                                     : m.Just == TextJust.CenterTop || m.Just == TextJust.CenterMiddle || m.Just == TextJust.CenterBottom ? p.X - sz.Width / 2f
-                                     : p.X;
-                            float ty = m.Just == TextJust.LeftBottom || m.Just == TextJust.CenterBottom || m.Just == TextJust.RightBottom ? p.Y - sz.Height
-                                     : m.Just == TextJust.LeftMiddle || m.Just == TextJust.CenterMiddle || m.Just == TextJust.RightMiddle ? p.Y - sz.Height / 2f
-                                     : p.Y;
-                            g.DrawString(m.Text, font, textBrush, tx, ty);
                             break;
                         case MemberRole.LeftTick:
                         case MemberRole.RightTick:
@@ -349,6 +452,11 @@ namespace ElevationScale.UI
                             g.DrawRectangle(pen, rect.X, rect.Y, Math.Max(0.5f, rect.Width), Math.Max(0.5f, rect.Height));
                             break;
                     }
+                }
+                if (labels.PointCount > 0)
+                {
+                    using (var view = new Matrix((float)s, 0, 0, (float)s, ox, oy)) labels.Transform(view);
+                    g.FillPath(textBrush, labels);
                 }
             }
         }

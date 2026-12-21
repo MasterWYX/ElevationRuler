@@ -366,6 +366,27 @@ namespace ElevationScale.Ord.Host
     /// <summary>T1-08 / IE-20：读取当前 DGN、参考文件及已加载 DGNLib 中的文字样式，并按需导入到目标 DGN。</summary>
     internal static class HostTextStyleCatalog
     {
+        public static ElevationScale.UI.PreviewTypeface PreviewFont(string key)
+        {
+            var model = Session.Instance.GetActiveDgnModel();
+            var style = ResolveOrFallback(key, model.GetDgnFile(), out bool missing, false);
+            var run = style == null ? null : new RunProperties(style, model);
+            var font = run?.Font;
+            var flags = System.Drawing.FontStyle.Regular;
+            if (run?.IsBold == true) flags |= System.Drawing.FontStyle.Bold;
+            if (run?.IsItalic == true) flags |= System.Drawing.FontStyle.Italic;
+            if (run?.IsUnderlined == true) flags |= System.Drawing.FontStyle.Underline;
+            return new ElevationScale.UI.PreviewTypeface
+            {
+                Family = font?.Name ?? System.Drawing.SystemFonts.MessageBoxFont.Name,
+                Style = flags,
+                Overline = run?.IsOverlined == true,
+                Warning = missing ? $"文字样式“{key}”缺失，预览采用当前活动文字样式。"
+                    : font == null ? $"无法读取“{key}”字体，使用系统字体预览。"
+                    : font.FontType != DgnFontType.TrueType ? $"“{font.Name}”非 TrueType 字体，仅作近似预览。" : null
+            };
+        }
+
         public static List<TextStyleOption> ReadAll()
         {
             var list = new List<TextStyleOption>();
@@ -451,7 +472,18 @@ namespace ElevationScale.Ord.Host
                     if (local != null) return local.Copy();
                 }
 
-                // 在参考与 DGNLib 中查找并复制到目标 DGN
+                var active = Session.Instance.GetActiveDgnModel();
+                if (active != null && !string.IsNullOrEmpty(srcFile))
+                {
+                    foreach (DgnAttachment att in active.GetDgnAttachments())
+                    {
+                        if (att == null || att.IsMissingFile || att.IsMissingModel) continue;
+                        var file = att.GetDgnFile();
+                        if (file == null || !string.Equals(Path.GetFileName(file.GetFileName()), srcFile, StringComparison.OrdinalIgnoreCase)) continue;
+                        var reference = DgnTextStyle.GetByName(shortName, file);
+                        if (reference != null) return reference.Copy();
+                    }
+                }
                 foreach (var sel in new[] { DgnLibSelector.TextStylesOnly, DgnLibSelector.ElementStyles })
                 {
                     try
@@ -464,10 +496,8 @@ namespace ElevationScale.Ord.Host
                             var found = DgnTextStyle.GetByName(shortName, lf);
                             if (found != null)
                             {
-                                var local = DgnTextStyle.GetByName(shortName, targetFile);
-                                if (local != null) return local.Copy();
                                 var copied = found.Copy();
-                                if (!allowImport) return copied;
+                                if (!allowImport || DgnTextStyle.GetByName(shortName, targetFile) != null) return copied;
                                 copied.Add(targetFile);
                                 return (DgnTextStyle.GetByName(shortName, targetFile) ?? copied).Copy();
                             }
@@ -476,8 +506,6 @@ namespace ElevationScale.Ord.Host
                     catch (Exception) { }
                 }
 
-                var anyLocal = DgnTextStyle.GetByName(shortName, targetFile);
-                if (anyLocal != null) return anyLocal.Copy();
                 usedFallback = true;
             }
             return DgnTextStyle.GetSettings(targetFile)?.Copy();

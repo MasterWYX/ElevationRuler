@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Drawing;
+using System.Reflection;
 using System.Linq;
 using System.Windows.Forms;
 using ElevationScale.Core;
@@ -28,6 +30,95 @@ public class Tool1ManagerWinFormsTests
             new RulerDefinition { DefinitionId = "10000000-0000-0000-0000-000000000003", StyleNo = 2, Name = "2m", ElevationStep = 2.0 },
         };
         return DefinitionLibrary.Open("C:\\cfg\\lib.xml", new MemFs { Text = DefinitionLibrary.BuildDocument(defs).ToString(), Writable = writable });
+    }
+
+    [Fact]
+    public void ManagerLocksHeightAndMatchesBothPanes()
+    {
+        using (var form = new ManagerForm(SampleLib()) { ShowInTaskbar = false, Opacity = 0 })
+        {
+            form.Show();
+            int height = form.Height, width = form.Width;
+            form.Size = new Size(width + 50, height + 100);
+            Assert.Equal(height, form.Height);
+            Assert.Equal(width + 50, form.Width);
+            form.Height = height - 100;
+            Assert.Equal(height, form.Height);
+            Assert.Equal(form.Splitter.Panel1.Height, form.Splitter.Panel2.Height);
+            Assert.Equal(form.Preview.Bottom + form.Preview.Parent.Top,
+                form.Parameters.Bottom + form.Parameters.Parent.Top);
+            Assert.True(form.Parameters.JustificationCombo.Bottom <= form.Parameters.ClientSize.Height || form.Parameters.VerticalScroll.Visible);
+        }
+    }
+
+    [Fact]
+    public void PreviewChangesTypefaceZoomsAndResetsWithoutChangingDefinition()
+    {
+        using (var box = new PreviewBox { Size = new Size(240, 300) })
+        {
+            box.ResolveTypeface = key => new PreviewTypeface { Family = key, Style = key == "Arial" ? FontStyle.Bold : FontStyle.Italic };
+            var d = new RulerDefinition { TextStyle = "Arial" };
+            int Pixels()
+            {
+                using (var image = new Bitmap(box.Width, box.Height))
+                {
+                    box.DrawToBitmap(image, box.ClientRectangle);
+                    int dark = 0;
+                    for (int y = 1; y < image.Height - 2; y++)
+                    for (int x = 1; x < image.Width - 2; x++)
+                        if (image.GetPixel(x,y).B < 60) dark++;
+                    return dark;
+                }
+            }
+            box.Show(d);
+            int first = Pixels();
+            Assert.True(first > 0);
+            d.TextStyle = "Times New Roman";
+            box.Show(d);
+            int second = Pixels();
+            Assert.NotEqual(first, second);
+            void Mouse(string method, MouseButtons button, int delta) =>
+                typeof(PreviewBox).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)
+                    .Invoke(box, new object[] { new MouseEventArgs(button, 1, 120, 150, delta) });
+            Mouse("OnMouseWheel", MouseButtons.None, 120);
+            Assert.True(box.Zoom > 1);
+            Assert.NotEqual(second, Pixels());
+            Mouse("OnMouseWheel", MouseButtons.None, -240);
+            Assert.True(box.Zoom < 1);
+            Mouse("OnMouseDown", MouseButtons.Right, 0);
+            Assert.Equal(1.0, box.Zoom);
+            Assert.Equal(second, Pixels());
+            Assert.Equal(600, d.TextHeightMm);
+        }
+    }
+
+    [Fact]
+    public void TC_T1_01_AlignmentLabelStaysBesideItsComboWhenTall()
+    {
+        using (var panel = new ParamPanel { AutoSize = false, Width = 550, Height = 1100 })
+        {
+            panel.CreateControl();
+            panel.PerformLayout();
+            var label = panel.Controls.OfType<Label>().Single(l => l.Text == "文字对齐点");
+            var combo = panel.JustificationCombo;
+            Assert.InRange(label.Top + label.Height / 2, combo.Top, combo.Bottom);
+        }
+    }
+
+    [Fact]
+    public void TC_T1_02C_ShiftRangeExcludesCollapsedDefinitions()
+    {
+        var lib = SampleLib();
+        var last = new RulerDefinition { DefinitionId = "10000000-0000-0000-0000-000000000004", StyleNo = 3 };
+        lib.Definitions.Add(last);
+        using (var form = new ManagerForm(lib))
+        {
+            form.StructureTree.Nodes.Find("cat2", true).Single().Collapse();
+            form.SelectWithModifiers("10000000-0000-0000-0000-000000000001", Keys.None);
+            form.SelectWithModifiers(last.DefinitionId, Keys.Shift);
+            Assert.Equal(2, form.MultiSelectedIds.Count);
+            Assert.DoesNotContain("10000000-0000-0000-0000-000000000003", form.MultiSelectedIds);
+        }
     }
 
     [Fact]

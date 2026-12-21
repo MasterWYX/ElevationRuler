@@ -142,7 +142,7 @@ namespace ElevationScale.Ord.Tools
 
             tplPicker = new TemplateTreePicker
             {
-                EmptyText = TemplateCatalog.InheritSourceText, // TPL-01：不使用模板（继承源元素）
+                EmptyText = TemplateCatalog.ActiveStyleText, // 空路径仍继承源元素属性
                 FilterText = _ctrl.TemplateFilter,
             };
             tplPicker.LoadCatalog(ElementTemplateService.ReadCatalog);

@@ -140,13 +140,15 @@ namespace ElevationScale.Core.Library
 
     public static class LibraryGate
     {
+        public static bool RequiresLibrary(int tool, string mode = null) =>
+            tool != 6 && tool != 7 && tool != 8 && (tool != 4 || mode == "in" || mode == "cp");
+
         static (Availability Availability, string MessageId) R(Availability a, string m) => (a, m);   // C# 7.3：避免无类型元组字面量出现在 ?: 两侧
 
         /// <param name="tool">1～8</param><param name="mode">Tool 4："in" 独立入库、"cp" 构造参数调整；其他模式不依赖定义库。</param>
         public static (Availability Availability, string MessageId) Check(DefinitionLibrary lib, int tool, string mode = null)
         {
-            if (tool == 6 || tool == 7 || tool == 8) return R(Availability.Available, null);
-            if (tool == 4 && mode != "in" && mode != "cp") return R(Availability.Available, null);
+            if (!RequiresLibrary(tool, mode)) return R(Availability.Available, null);
             var s = lib.State;
             if (tool == 4)
             {

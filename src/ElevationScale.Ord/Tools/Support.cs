@@ -296,18 +296,23 @@ namespace ElevationScale.Ord.Tools
     /// <summary>EL-02：读取配置变量 CIMROADS_ELEVATION_SCALEBAR_DEFFILE 指向的唯一 XML 定义库。</summary>
     internal static class LibraryProvider
     {
+        internal static DefinitionLibrary ReadConfigured()
+        {
+            var name = DefinitionLibrary.ConfigVariable;
+            return DefinitionLibrary.Open(ConfigurationManager.IsVariableDefined(name)
+                ? ConfigurationManager.GetVariable(name) : null);
+        }
+
         public static DefinitionLibrary Current
         {
             get
             {
-                string path = null;
-                try
+                try { return ReadConfigured(); }
+                catch (Exception ex)
                 {
-                    if (ConfigurationManager.IsVariableDefined(DefinitionLibrary.ConfigVariable))
-                        path = ConfigurationManager.GetVariable(DefinitionLibrary.ConfigVariable);
+                    OrdHost.Instance.Message($"读取 {DefinitionLibrary.ConfigVariable} 失败：{ex.Message}");
+                    return DefinitionLibrary.Open(null);
                 }
-                catch (Exception) { }
-                return DefinitionLibrary.Open(path);
             }
         }
     }
