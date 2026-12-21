@@ -1,0 +1,301 @@
+﻿{
+    "time":  "2026-12-22T07:30:29.9769901+08:00",
+    "pid":  23796,
+    "bounds":  "195,195,1490,1413",
+    "controls":  [
+                     {
+                         "h":  528390,
+                         "name":  "",
+                         "bounds":  "215,273,1450,1315",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  593940,
+                         "name":  "",
+                         "bounds":  "215,273,550,1315",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  462884,
+                         "name":  "",
+                         "bounds":  "215,273,550,1315",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  593942,
+                         "name":  "",
+                         "bounds":  "230,345,520,683",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  462882,
+                         "name":  "",
+                         "bounds":  "230,345,520,683",
+                         "type":  "WindowsForms10.SysTreeView32"
+                     },
+                     {
+                         "h":  2364346,
+                         "name":  "",
+                         "bounds":  "230,288,520,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  528412,
+                         "name":  "",
+                         "bounds":  "230,1028,520,450",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  267192,
+                         "name":  "",
+                         "bounds":  "230,1478,520,95",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  332742,
+                         "name":  "导入",
+                         "bounds":  "238,1495,188,70",
+                         "type":  "WindowsForms10.BUTTON"
+                     },
+                     {
+                         "h":  267212,
+                         "name":  "导出",
+                         "bounds":  "440,1495,188,70",
+                         "type":  "WindowsForms10.BUTTON"
+                     },
+                     {
+                         "h":  267210,
+                         "name":  "",
+                         "bounds":  "775,273,890,1315",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  332750,
+                         "name":  "",
+                         "bounds":  "775,273,890,1315",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  332752,
+                         "name":  "",
+                         "bounds":  "790,288,860,1190",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  332754,
+                         "name":  "标尺名称",
+                         "bounds":  "805,313,140,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  267220,
+                         "name":  "",
+                         "bounds":  "1128,308,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  267222,
+                         "name":  "高程增量(m)",
+                         "bounds":  "805,385,185,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332760,
+                         "name":  "1",
+                         "bounds":  "1128,380,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332764,
+                         "name":  "左侧标尺宽度(m)",
+                         "bounds":  "805,458,250,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  398298,
+                         "name":  "0.05",
+                         "bounds":  "1128,453,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332766,
+                         "name":  "右侧标尺宽度(m)",
+                         "bounds":  "805,530,250,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332772,
+                         "name":  "0.05",
+                         "bounds":  "1128,525,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332774,
+                         "name":  "元素模板",
+                         "bounds":  "805,603,140,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332776,
+                         "name":  "",
+                         "bounds":  "1128,598,508,63",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  332778,
+                         "name":  "激活样式",
+                         "bounds":  "1128,598,508,63",
+                         "type":  "WindowsForms10.BUTTON"
+                     },
+                     {
+                         "h":  332782,
+                         "name":  "添加刻度线",
+                         "bounds":  "805,675,173,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332784,
+                         "name":  "左侧",
+                         "bounds":  "1128,670,508,58",
+                         "type":  "WindowsForms10.COMBOBOX"
+                     },
+                     {
+                         "h":  332788,
+                         "name":  "按高程增量倍数创建",
+                         "bounds":  "805,748,303,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332790,
+                         "name":  "1",
+                         "bounds":  "1128,743,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332792,
+                         "name":  "左侧刻度线长度(m)",
+                         "bounds":  "805,820,283,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332796,
+                         "name":  "0.01",
+                         "bounds":  "1128,815,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332798,
+                         "name":  "右侧刻度线长度(m)",
+                         "bounds":  "805,893,283,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332800,
+                         "name":  "0.01",
+                         "bounds":  "1128,888,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332802,
+                         "name":  "标注位置",
+                         "bounds":  "805,965,140,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  398340,
+                         "name":  "左侧",
+                         "bounds":  "1128,960,508,58",
+                         "type":  "WindowsForms10.COMBOBOX"
+                     },
+                     {
+                         "h":  332806,
+                         "name":  "按高程增量倍数标注",
+                         "bounds":  "805,1038,303,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  398344,
+                         "name":  "1",
+                         "bounds":  "1128,1033,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  463882,
+                         "name":  "距标尺中线距离(m)",
+                         "bounds":  "805,1110,283,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332814,
+                         "name":  "0.2",
+                         "bounds":  "1128,1105,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332812,
+                         "name":  "小数位数",
+                         "bounds":  "805,1183,140,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332816,
+                         "name":  "0",
+                         "bounds":  "1128,1178,508,58",
+                         "type":  "WindowsForms10.COMBOBOX"
+                     },
+                     {
+                         "h":  332820,
+                         "name":  "文字样式",
+                         "bounds":  "805,1255,140,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332794,
+                         "name":  "标注",
+                         "bounds":  "1128,1250,508,58",
+                         "type":  "WindowsForms10.COMBOBOX"
+                     },
+                     {
+                         "h":  332824,
+                         "name":  "标注",
+                         "bounds":  "1135,1258,450,43",
+                         "type":  "Edit"
+                     },
+                     {
+                         "h":  463898,
+                         "name":  "文字高度(mm)",
+                         "bounds":  "805,1328,213,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332828,
+                         "name":  "400",
+                         "bounds":  "1128,1323,508,58",
+                         "type":  "WindowsForms10.EDIT"
+                     },
+                     {
+                         "h":  332830,
+                         "name":  "文字对齐点",
+                         "bounds":  "805,1400,173,53",
+                         "type":  "WindowsForms10.STATIC"
+                     },
+                     {
+                         "h":  332832,
+                         "name":  "右中",
+                         "bounds":  "1128,1395,508,58",
+                         "type":  "WindowsForms10.COMBOBOX"
+                     },
+                     {
+                         "h":  1579068,
+                         "name":  "",
+                         "bounds":  "790,1478,860,95",
+                         "type":  "WindowsForms10.Window.8"
+                     },
+                     {
+                         "h":  399550,
+                         "name":  "新建",
+                         "bounds":  "1455,1495,188,70",
+                         "type":  "WindowsForms10.BUTTON"
+                     }
+                 ]
+}
