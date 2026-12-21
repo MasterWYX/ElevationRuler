@@ -42,7 +42,8 @@ python verify/static_check.py
    ```text
    MDL LOAD "D:\WYX-AI Study\ElevationRuler\dist\ORD2026\ElevationScale.Ord.dll"
    ```
-   （ORD 中国版 2025 加载 `dist\ORDCN2025\ElevationScale.Ord.dll`，MicroStation 2026 加载 `dist\MS2026\ElevationScale.Ord.dll`）
+   ORD 中国版 2025 常规构建使用 `dist\ORDCN2025`，本轮复测使用 `dist\ORDCN2025-Recenter`。`MS_ADDINPATH` 中只保留一个高程标尺目录，确保 Ord、Core、UI 三个 DLL 同版。更新搜索路径后完整退出目标 ORD 进程再打开，键入 `MDL LOAD ElevationScale.Ord.dll`。MicroStation 2026 加载 `dist\MS2026\ElevationScale.Ord.dll`。
+   若 `ELEVSCALE MANAGER` 可用而 `ELEVSCALE CHECK` 未知，先排查旧版命令表和同名 DLL；若两者都未知，先检查消息中心中的 `MDL LOAD` 结果。此时不应修改定义库变量。
 3. 运行 `ELEVSCALE CHECK`，在消息中心检查实际加载的程序集路径和模块 ID、活动模型、UOR/m、定义库展开值和状态、模板目录数量及读取耗时。该命令不写 DGN，也不创建或修复 XML。
 4. 8 个工具键入命令（`commands.xml`）：
    - **Tool 1 高程标尺管理器**：`ELEVSCALE MANAGER`
