@@ -299,7 +299,11 @@ namespace ElevationScale.UI
             DoubleBuffered = true;
             BorderStyle = BorderStyle.FixedSingle;
             BackColor = Color.White;
-            Resize += (s, e) => Invalidate();
+            Resize += (s, e) =>
+            {
+                _offset = PointF.Empty;
+                Invalidate();
+            };
             AccessibleName = "标尺预览（滚轮缩放，右键复位）";
         }
 

@@ -183,6 +183,35 @@ public class Tool1ManagerWinFormsTests
     }
 
     [Fact]
+    public void TC_T1_03_ResizeRecentersOffAxisZoomWithoutChangingScale()
+    {
+        using (var moved = new PreviewBox { Size = new Size(240, 300) })
+        using (var centered = new PreviewBox { Size = new Size(360, 300) })
+        using (var expected = new Bitmap(360, 300))
+        using (var actual = new Bitmap(360, 300))
+        {
+            var definition = new RulerDefinition();
+            moved.Show(definition);
+            centered.Show(definition);
+            moved.ZoomAt(new Point(10, 15), -240);
+            centered.ZoomAt(new Point(centered.ClientSize.Width / 2, centered.ClientSize.Height / 2), -240);
+            moved.Width = centered.Width;
+            Assert.Equal(centered.Zoom, moved.Zoom);
+            centered.DrawToBitmap(expected, centered.ClientRectangle);
+            moved.DrawToBitmap(actual, moved.ClientRectangle);
+            int ink = 0;
+            for (int y = 2; y < actual.Height - 3; y++)
+            for (int x = 2; x < actual.Width - 3; x++)
+            {
+                var pixel = actual.GetPixel(x, y);
+                if (pixel.B < 100) ink++;
+                Assert.Equal(expected.GetPixel(x, y), pixel);
+            }
+            Assert.True(ink > 0);
+        }
+    }
+
+    [Fact]
     public void ConstructPreviewRetainsKAndInvalidatesGeometryAfterEditing()
     {
         var definition = new RulerDefinition { TextStyle = "Arial" };

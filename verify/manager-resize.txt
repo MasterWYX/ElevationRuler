@@ -1,0 +1,59 @@
+﻿  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll (.NETFramework,Version=v4.8)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET Framework 4.8.10011.0)
+[xUnit.net 00:00:00.37]   Discovering: ElevationScale.Core.Tests
+[xUnit.net 00:00:00.54]   Discovered:  ElevationScale.Core.Tests
+[xUnit.net 00:00:00.55]   Starting:    ElevationScale.Core.Tests
+  Passed Tool1ManagerWinFormsTests.ConstructPreviewRetainsKAndInvalidatesGeometryAfterEditing [1 s]
+  Passed Tool1ManagerWinFormsTests.ManagerRoutesWheelAndLimitsBorderHitTests(mode: ConstructAdjust) [497 ms]
+  Passed Tool1ManagerWinFormsTests.ManagerRoutesWheelAndLimitsBorderHitTests(mode: Normal) [445 ms]
+  Passed Tool1ManagerWinFormsTests.PreviewChangesTypefaceZoomsAndResetsWithoutChangingDefinition [110 ms]
+  Passed Tool1ManagerWinFormsTests.TC_T1_03_ResizeRecentersOffAxisZoomWithoutChangingScale [116 ms]
+  Passed Tool1ManagerWinFormsTests.TC_IE_05_And_T4_CP_08_ImportFromDgnAndConstructAdjustUsesInstanceK [284 ms]
+  Passed Tool1ManagerWinFormsTests.TC_T1_05_10_11_12_15_Search_ShiftMultiSelect_LinkageGrey_ZeroWidthClearsPreview [199 ms]
+  Passed Tool1ManagerWinFormsTests.ManagerLocksHeightAndMatchesBothPanes [378 ms]
+  Passed Tool1ManagerWinFormsTests.TC_T1_02C_ShiftRangeExcludesCollapsedDefinitions [127 ms]
+[xUnit.net 00:00:04.85]   Finished:    ElevationScale.Core.Tests
+  Passed Tool1ManagerWinFormsTests.TC_T1_01_AlignmentLabelStaysBesideItsComboWhenTall [163 ms]
+  Passed Tool1ManagerWinFormsTests.ManagerStyleSelectionRepaintsWithTheSelectedSource [453 ms]
+
+Test Run Successful.
+Total tests: 11
+     Passed: 11
+ Total time: 6.0915 Seconds
+ORDCN2025
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.51
+EFEF8733A4D5523560B644955672B5DAE90627B9B4F4D03895927DA363CA4D33 ElevationScale.Core.dll
+081C0385A3B6E28B5899273F4A233AB5558436055016533BCF2408FD1E0973FD ElevationScale.Ord.dll
+7DC01164666F8030DB9773C4A472709F9104E38D2E651A4F3F169302D19AD519 ElevationScale.UI.dll
+ORD2026
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.74
+AA798A1E7BFBF3EC1EF247334B7EF45D0E4058BA932573D305781D40DC0CAEA6 ElevationScale.Core.dll
+1913B17BF3A72C5DF37CD2FF7E72FEA92F6768C8B0271EBF2EBC9740E6534565 ElevationScale.Ord.dll
+775BF112E2DE5CB38F1405D8D3AF0B5A5F942929DCA9685C318C51A339DF9548 ElevationScale.UI.dll
+MS2026
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.62
+05B03F76918435CC61BCD8E56977C60FFC7BA5E5DDF371A8781F53897C77D453 ElevationScale.Core.dll
+518D1A2DC48637D3BD6284B29F5C7E2EFCF4A9F6157CD42A1337D7EFBB8DE017 ElevationScale.Ord.dll
+30E96CDC33423BDA3C2D498FB1B19B34E900ED2349BDF01112C80DEEEA0A03D3 ElevationScale.UI.dll
