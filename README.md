@@ -1,5 +1,7 @@
 # ElevationRuler — 高程标尺功能模块（PRD 开发基线 V1.4）
 
+> **未通过发布验收**。见[正式核查报告](./docs/验收核查报告_V1.4.md)。旧报告中的 100% 结论已撤回；模板失效时禁止回退，重复实例暂隔离，禁止用于生产图纸。
+
 面向 Bentley **OpenRoads Designer 2026**、**OpenRoads Designer 中国版 2025（OpenRoadsUltimateChina）** 与 **MicroStation 2026** 的高程标尺及线元正交转换插件仓库。
 
 ## 1. 工程结构
@@ -52,4 +54,3 @@ python verify/static_check.py
 ## 4. 完成度与验证证据报告
 
 详见 [代码完成度报告_V1.4.md](./代码完成度报告_V1.4.md) 与 [追溯矩阵_V1.4.csv](./追溯矩阵_V1.4.csv)。
-

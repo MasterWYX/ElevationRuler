@@ -35,7 +35,8 @@ namespace ElevationScale.Ord.Host
         {
             using (var existing = new NamedGroupCollection(dm))
             {
-                existing.FindByName(name)?.DeleteFromFile();
+                if (existing.FindByName(name) != null)
+                    throw new HostException("Named Group 名称已被占用，已保留原组：" + name);
             }
 
             // EL-05：Selectable（SelectMembers = true），成员 Active（Forward/Backward = ApplyIfGroupLockOn，Group = Never）
@@ -96,7 +97,7 @@ namespace ElevationScale.Ord.Host
         }
 
         public static NamedGroup FindByInstanceId(DgnModel dm, string instanceId) =>
-            ModuleGroups(dm).FirstOrDefault(g => InstanceStore.Read(g).Instance?.InstanceId == instanceId);
+            ModuleGroups(dm).SingleOrDefault(g => InstanceStore.Read(g).Instance?.InstanceId == instanceId);
 
         public static List<(long ElementId, bool IsReference)> GetMemberDetails(NamedGroup g, DgnModel rootModel)
         {
@@ -437,7 +438,7 @@ namespace ElevationScale.Ord.Host
                 (string.IsNullOrEmpty(srcFile) || string.Equals(o.SourceName, srcFile, StringComparison.OrdinalIgnoreCase)));
         }
 
-        public static DgnTextStyle ResolveOrFallback(string storedStyleKey, DgnFile targetFile, out bool usedFallback)
+        public static DgnTextStyle ResolveOrFallback(string storedStyleKey, DgnFile targetFile, out bool usedFallback, bool allowImport)
         {
             usedFallback = false;
             if (targetFile == null) return null;
@@ -466,6 +467,7 @@ namespace ElevationScale.Ord.Host
                                 var local = DgnTextStyle.GetByName(shortName, targetFile);
                                 if (local != null) return local.Copy();
                                 var copied = found.Copy();
+                                if (!allowImport) return copied;
                                 copied.Add(targetFile);
                                 return (DgnTextStyle.GetByName(shortName, targetFile) ?? copied).Copy();
                             }

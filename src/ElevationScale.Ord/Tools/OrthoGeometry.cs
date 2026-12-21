@@ -44,18 +44,20 @@ namespace ElevationScale.Ord.Tools
             try
             {
                 var mr = (DgnModelRef)el.DgnModel ?? el.DgnModelRef;
-                if (mr != null)
+                if (mr == null) throw new Core.Host.HostException("无法确定源 Model");
+                using (var con = new Bentley.CifNET.SDK.ConsensusConnection(mr))
                 {
-                    using (var con = new Bentley.CifNET.SDK.ConsensusConnection(mr))
-                    {
-                        var entity = Bentley.CifNET.GeometryModel.SDK.FeaturizedModelEntity.CreateFromElement(con, el);
-                        if (entity != null) return true;
-                    }
+                    return Bentley.CifNET.GeometryModel.SDK.FeaturizedModelEntity.CreateFromElement(con, el) != null;
                 }
             }
-            catch (Exception) { }
-#endif
+            catch (Exception ex)
+            {
+                OrdHost.Instance.Message($"无法判断 Civil 属性，保留源元素 {el.ElementId}：{ex.Message}");
+                return true;
+            }
+#else
             return false;
+#endif
         }
 
         public static bool IsFailedDiagnosticCell(Element el)

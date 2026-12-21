@@ -1,0 +1,36 @@
+﻿  Determining projects to restore...
+  All projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Ord -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\bin\ORD2026\Release\ElevationScale.Ord.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.84
+ORD2026 -> D:\WYX-AI Study\ElevationRuler\dist\ORD2026 (ElevationScale.Ord.dll SHA256 A95D1C29A50A411A1B78E793EF2DE32D20BA4D6D51AF0495EFF055DE8E53CFD5)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Ord -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\bin\ORDCN2025\Release\ElevationScale.Ord.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.83
+ORDCN2025 -> D:\WYX-AI Study\ElevationRuler\dist\ORDCN2025 (ElevationScale.Ord.dll SHA256 5C03177C39E742E1A44605DCBAEE575D48EE4AE00B0B89157F9E5E90225E9D4D)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Ord -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\bin\MS2026\Release\ElevationScale.Ord.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:03.83
+MS2026 -> D:\WYX-AI Study\ElevationRuler\dist\MS2026 (ElevationScale.Ord.dll SHA256 B4981AA5BC6BCC6E0879D651ED24EB7361E79862C0CE2F68720B2764D3DF840C)

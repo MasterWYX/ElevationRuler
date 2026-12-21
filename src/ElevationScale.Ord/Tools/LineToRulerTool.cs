@@ -42,6 +42,7 @@ namespace ElevationScale.Ord.Tools
             _ctrl.LayerFilter = SessionMemory.Instance.Get(dgn, "t2", "lf", "");
             _ctrl.SelectedLayer = SessionMemory.Instance.Get(dgn, "t2", "layer", "");
             SessionSettingsStore.LoadModelSelection(dgn, "t2", _ctrl.ModelSelection);
+            if (mode != _ctrl.Mode) _ctrl.Start(mode, Host.EnumerateModelDescriptors(), null);
 
             RebuildSettingsUi(restartCollection: true);
         }
@@ -451,13 +452,16 @@ namespace ElevationScale.Ord.Tools
             if (dm != null)
             {
                 var cache = dm.GetLevelCache();
+                var rulerMembers = new HashSet<long>(NamedGroupStore.ModuleGroups(dm)
+                    .SelectMany(g => NamedGroupStore.GetMemberDetails(g, dm))
+                    .Where(m => !m.IsReference).Select(m => m.ElementId));
                 foreach (Element el in dm.GetGraphicElements())
                 {
                     if (el == null || el.IsDeleted || el.IsInvisible) continue;
                     var lh = cache.GetLevel(el.LevelId);
                     if (lh == null || !lh.Display || lh.Frozen) continue;
                     if (targetLayers != null && !targetLayers.Contains(lh.Name)) continue;
-                    var c = BuildCandidate(el, targetRoot, targetModelName, targetModelId, toRootUor, attPath, attDisplay, lh.Name);
+                    var c = BuildCandidate(el, targetRoot, targetModelName, targetModelId, toRootUor, attPath, attDisplay, lh.Name, rulerMembers);
                     if (c != null) output.Add(c);
                 }
             }
@@ -511,9 +515,13 @@ namespace ElevationScale.Ord.Tools
             DTransform3d toRootUor,
             string attPath,
             string attDisplay,
-            string layerName)
+            string layerName, HashSet<long> rulerMembers = null)
         {
-            bool isRuler = RulerIndex.Find(OrdHost.Instance, el) != null;
+            bool isRuler = false;
+            if (rulerMembers == null) isRuler = RulerIndex.Find(OrdHost.Instance, el) != null;
+            else
+                for (var current = el; current != null; current = current.ParentElement)
+                    if (rulerMembers.Contains(ElementIdUtil.ToLong(current.ElementId))) { isRuler = true; break; }
             string srcFile = el.DgnModel?.GetDgnFile()?.GetFileName() ?? "";
             string srcModel = el.DgnModel?.ModelName ?? "";
             long eid = ElementIdUtil.ToLong(el.ElementId);

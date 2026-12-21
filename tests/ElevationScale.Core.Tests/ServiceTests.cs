@@ -27,8 +27,43 @@ public class ServiceTests
     [Fact] public void Create_CancelRollsBackAll()
     {
         var (h, s) = Make(); h.CancelAfter = 1;
-        s.Create(new[] { Req(), Req() }, out var made);
+        var rep = s.Create(new[] { Req(), Req() }, out var made);
+        Assert.True(rep.Cancelled); Assert.Equal(0, rep.Success);
         Assert.Empty(made); Assert.Equal(0, h.ElementCount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Removal_NeverExpandsAfterConfirmation(bool delete)
+    {
+        var (h, s) = Make();
+        var models = new[] { new ModelDescriptor { Name = "Default", InternalId = 1, DisplayIndex = 1, Kind = DgnModelKind.Design, Is3D = true } };
+        s.Create(new[] { Req() }, out _);
+        var tool = new Tool6And8Controller(delete, h, s) { Scope = RangeScopeKind.AllRulers };
+        tool.ModelSelection.Initialize(models, "Default");
+        tool.Start(models);
+        Assert.True(tool.RequestOpenConfirmDialog(models, out _));
+        s.Create(new[] { Req() }, out var added);
+        Assert.Equal(1, tool.ConfirmAndExecute(models).Success);
+        Assert.Equal(added.Single().InstanceId, h.EnumerateRulers("Default").Single().Instance.InstanceId);
+        Assert.Throws<HostException>(() => tool.ConfirmAndExecute(models));
+    }
+
+    [Fact] public void Removal_CancelAndCommitFailureRestoreElements()
+    {
+        var (h, s) = Make();
+        s.Create(new[] { Req(), Req() }, out _);
+        int count = h.ElementCount;
+        var records = h.EnumerateRulers("Default").ToList();
+        h.CancelAfter = 1;
+        var rep = s.Delete(records, true, true, "", out int kept);
+        Assert.True(rep.Cancelled); Assert.Equal(0, rep.Success); Assert.Equal(0, kept);
+        Assert.Equal(count, h.ElementCount); Assert.Empty(h.Lines); Assert.Equal(0, h.Undo);
+        h.CancelAfter = -1;
+        h.FailNextOuterCommit = true;
+        Assert.Throws<HostException>(() => s.Delete(records, true, false, "", out _));
+        Assert.Equal(count, h.ElementCount); Assert.Equal(0, h.Undo);
     }
 
     [Fact] public void Create_PartialFailure()

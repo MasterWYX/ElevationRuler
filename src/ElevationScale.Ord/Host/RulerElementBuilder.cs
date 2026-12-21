@@ -17,8 +17,13 @@ namespace ElevationScale.Ord.Host
         readonly double[] _anchor;
         static DgnFont _fallbackUnicodeFont;
 
-        public RulerElementBuilder(DgnModel model, RulerInstance inst)
+        readonly bool _preview;
+        DgnTextStyle _style;
+        bool _styleResolved, _usedFallback;
+
+        public RulerElementBuilder(DgnModel model, RulerInstance inst, bool preview = false)
         {
+            _preview = preview;
             _model = model ?? throw new ArgumentNullException(nameof(model));
             _inst = inst ?? throw new ArgumentNullException(nameof(inst));
             _anchor = inst.Start;
@@ -79,9 +84,13 @@ namespace ElevationScale.Ord.Host
         /// </summary>
         Element BuildTextElement(Member m, IList<string> warnings)
         {
-            var file = _model.GetDgnFile();
-            var style = HostTextStyleCatalog.ResolveOrFallback(_inst.Snapshot.TextStyle, file, out bool usedFallback);
-            if (usedFallback && warnings != null)
+            if (!_styleResolved)
+            {
+                _style = HostTextStyleCatalog.ResolveOrFallback(_inst.Snapshot.TextStyle, _model.GetDgnFile(), out _usedFallback, !_preview);
+                _styleResolved = true;
+            }
+            var style = _style;
+            if (_usedFallback && warnings != null)
             {
                 string msg = $"[{_model.ModelName}] 文字样式“{_inst.Snapshot.TextStyle}”缺失，已采用当前活动文字样式";
                 if (!warnings.Contains(msg)) warnings.Add(msg);

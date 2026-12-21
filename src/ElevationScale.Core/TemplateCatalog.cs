@@ -96,6 +96,7 @@ namespace ElevationScale.Core
         public static List<TemplateTreeItem> BuildTree(IEnumerable<string> fullPaths)
         {
             var roots = new List<TemplateTreeItem>();
+            var groups = new Dictionary<(List<TemplateTreeItem> Parent, string Name), TemplateTreeItem>();
             foreach (var path in Distinct(fullPaths))
             {
                 var parts = path.Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
@@ -106,11 +107,12 @@ namespace ElevationScale.Core
                     bool leaf = i == parts.Length - 1;
                     TemplateTreeItem node = null;
                     if (!leaf)
-                        node = level.FirstOrDefault(n => !n.IsLeaf && string.Equals(n.Text, parts[i], StringComparison.Ordinal));
+                        groups.TryGetValue((level, parts[i]), out node);
                     if (node == null)
                     {
                         node = new TemplateTreeItem { Text = parts[i], FullPath = leaf ? path : null };
                         level.Add(node);
+                        if (!leaf) groups.Add((level, parts[i]), node);
                     }
                     level = node.Children;
                 }

@@ -152,7 +152,13 @@ namespace ElevationScale.Ord.Tools
         {
             if (_ctrl.Stage == "S2")
             {
-                var res = _ctrl.Execute();
+                OrthoBatchSummary res;
+                try { res = _ctrl.Execute(); }
+                catch (TemplateCatalogException ex)
+                {
+                    Host.Message($"无法验证元素模板“{_ctrl.ElementTemplate}”：{ex.Message}");
+                    return true;
+                }
                 if (!res.GlobalBlocked)
                 {
                     _sourceMap.Clear();

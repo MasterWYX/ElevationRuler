@@ -102,6 +102,7 @@ namespace ElevationScale.Core.Tools
     /// <summary>TX-03 批量结果统计。</summary>
     public sealed class BatchReport
     {
+        public bool Cancelled;
         public int Success, NoChange, Skipped, Failed, Degraded;
         public List<string> Details = new List<string>();
         public void Add(EditOutcome o, string detail = null)

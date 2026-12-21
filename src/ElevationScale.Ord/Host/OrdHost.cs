@@ -101,8 +101,9 @@ namespace ElevationScale.Ord.Host
         public void Commit()
         {
             if (_marks.Count == 0) return;
-            var m = _marks.Pop();
+            var m = _marks.Peek();
             if (m.Outer) NativeTxn.CommitOuterGroup();
+            _marks.Pop();
         }
 
         public void Rollback()
@@ -240,52 +241,27 @@ namespace ElevationScale.Ord.Host
             var dm = ResolveModel(model);
             if (dm == null) yield break;
             var records = new List<RulerRecord>();
-            var seenInstanceIds = new Dictionary<string, HashSet<long>>(StringComparer.Ordinal);
+            var local = NamedGroupStore.ModuleGroups(dm).Select(g => (Group: g, Data: InstanceStore.Read(g))).ToList();
+            var duplicates = new HashSet<string>(local.Where(x => x.Data.Instance != null)
+                .GroupBy(x => x.Data.Instance.InstanceId).Where(x => x.Count() > 1).Select(x => x.Key));
 
-            foreach (var g in NamedGroupStore.ModuleGroups(dm))
+            foreach (var item in local)
             {
-                var decoded = InstanceStore.Read(g);
+                var g = item.Group;
+                var decoded = item.Data;
                 var memberDetails = NamedGroupStore.GetMemberDetails(g, dm);
-                var curMembers = new HashSet<long>(memberDetails.Select(x => x.ElementId));
-
-                if (decoded.Status == InstanceCodec.DecodeStatus.Ok && decoded.Instance != null)
+                if (decoded.Instance != null && duplicates.Contains(decoded.Instance.InstanceId))
                 {
-                    string iid = decoded.Instance.InstanceId;
-                    if (seenInstanceIds.TryGetValue(iid, out var origMemberIds))
+                    decoded = new InstanceCodec.DecodeResult
                     {
-                        var detectedRoles = InferCopyMemberRoles(dm, curMembers, decoded.Instance);
-                        var seq = LoadSequences();
-                        var occ = GroupNames(model);
-                        var adopted = NativeTransformReconciler.TryAdoptCopiedInstance(decoded.Instance, detectedRoles, origMemberIds, model, seq, occ);
-                        if (adopted != null && !dm.IsReadOnly)
-                        {
-                            try
-                            {
-                                NamedGroupStore.Rename(g, adopted.GroupName);
-                                InstanceStore.Write(g, adopted);
-                                SaveSequences(seq);
-                                decoded = new InstanceCodec.DecodeResult { Status = InstanceCodec.DecodeStatus.Ok, Instance = adopted, Snapshot = adopted.Snapshot };
-                            }
-                            catch (Exception) { }
-                        }
-                        else if (adopted == null)
-                        {
-                            decoded = new InstanceCodec.DecodeResult
-                            {
-                                Status = InstanceCodec.DecodeStatus.SnapshotOnly,
-                                Snapshot = decoded.Snapshot,
-                                Reason = "重复 InstanceID 且无法可靠建立复制件成员对应关系",
-                            };
-                        }
-                    }
-                    else
-                    {
-                        seenInstanceIds[iid] = new HashSet<long>(decoded.Instance.Members.Select(m => m.ElementId));
-                    }
+                        Status = InstanceCodec.DecodeStatus.SnapshotOnly,
+                        Snapshot = decoded.Snapshot,
+                        Reason = "重复 InstanceID，无法区分原件与复制件，禁止自动修改：" + decoded.Instance.InstanceId,
+                    };
                 }
 
                 if (decoded.Status == InstanceCodec.DecodeStatus.Ok && decoded.Instance != null)
-                    TryReconcileRigidMove(dm, g, decoded.Instance);
+                    TryReconcileRigidMove(dm, decoded.Instance);
 
                 var facts = BuildFacts(dm, decoded, memberDetails, inRefFile: false);
                 var assess = Completeness.Assess(facts);
@@ -365,22 +341,7 @@ namespace ElevationScale.Ord.Host
             };
         }
 
-        static List<MemberRecord> InferCopyMemberRoles(DgnModel dm, HashSet<long> curMembers, RulerInstance templateInst)
-        {
-            var expected = RulerGeometry.Build(templateInst.Snapshot, templateInst.Placement);
-            if (curMembers.Count != expected.Count) return null;
-            var orderedIds = curMembers.OrderBy(id => id).ToList();
-            var result = new List<MemberRecord>();
-            for (int i = 0; i < expected.Count; i++)
-            {
-                var el = dm.FindElementById(ElementIdUtil.FromLong(orderedIds[i]));
-                if (el == null || el.IsDeleted) return null;
-                result.Add(new MemberRecord(orderedIds[i], expected[i].Role));
-            }
-            return result;
-        }
-
-        static void TryReconcileRigidMove(DgnModel dm, NamedGroup g, RulerInstance inst)
+        static void TryReconcileRigidMove(DgnModel dm, RulerInstance inst)
         {
             try
             {
@@ -401,8 +362,7 @@ namespace ElevationScale.Ord.Host
                     var expLow = new[] { Math.Min(w0[0], w1[0]), Math.Min(w0[1], w1[1]), Math.Min(w0[2], w1[2]) };
                     samples.Add(new[] { actualLow[0] - expLow[0], actualLow[1] - expLow[1], actualLow[2] - expLow[2] });
                 }
-                if (NativeTransformReconciler.TryApplyUniformTranslation(inst, samples, 1e-3) == true && !dm.IsReadOnly)
-                    InstanceStore.Write(g, inst);
+                NativeTransformReconciler.TryApplyUniformTranslation(inst, samples, 1e-3);
             }
             catch (Exception) { }
         }

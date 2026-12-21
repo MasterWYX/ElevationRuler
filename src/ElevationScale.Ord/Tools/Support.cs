@@ -42,7 +42,7 @@ namespace ElevationScale.Ord.Tools
         {
             var dm = Session.Instance.GetActiveDgnModel();
             if (dm == null || inst == null) return;
-            var b = new RulerElementBuilder(dm, inst);
+            var b = new RulerElementBuilder(dm, inst, preview: true);
             var redraw = CreateRedraw();
             int drawn = 0;
             foreach (var m in RulerFactory.Members(inst))
@@ -50,12 +50,8 @@ namespace ElevationScale.Ord.Tools
                 if (m.OddHidden) continue;
                 if (++drawn > 2500) break; // TECH-21 性能保护
                 var el = b.Build(m);
-                if (!string.IsNullOrEmpty(inst.Snapshot.ElementTemplate))
-                {
-                    try { Templates.ElementTemplateService.ApplyForPlacement(ref el, inst.Snapshot.ElementTemplate); }
-                    catch (Exception) { ActiveSettingsApplier.Apply(el); }
-                }
-                else ActiveSettingsApplier.Apply(el);
+                if (string.IsNullOrEmpty(inst.Snapshot.ElementTemplate))
+                    ActiveSettingsApplier.Apply(el);
                 if (m.Filled) RulerElementBuilder.ApplyFill(el);
                 redraw.DoRedraw(el);
             }

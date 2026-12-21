@@ -82,8 +82,7 @@ namespace ElevationScale.Ord.Templates
         public static bool Exists(string path)
         {
             if (string.IsNullOrEmpty(path)) return true;
-            try { return ElementTemplateMgr.FindTemplateByPath(path) != null; }
-            catch (Exception) { return false; }
+            return ReadCatalog().Contains(path);
         }
 
         /// <summary>
@@ -96,8 +95,7 @@ namespace ElevationScale.Ord.Templates
         /// <summary>
         /// 标尺成员创建专用（IE-33 / V-62 / TPL-01）：
         /// - 空路径：按当前活动元素样式创建，不告警；
-        /// - 所选非空模板在查找阶段缺失（NotFound）：按当前活动元素样式兜底并返回 V-62 明细报告；
-        /// - 复制或应用阶段失败：保留并抛出含具体路径的 TemplateApplyException（触发 TX-01 单条回滚）。
+        /// - 非空模板查找、复制或应用失败均触发 TX-01 单条回滚。
         /// </summary>
         public static string ApplyForRulerMember(ref Element element, string path, string modelName, Action<Element> applyActiveStyle)
         {
@@ -106,16 +104,8 @@ namespace ElevationScale.Ord.Templates
                 applyActiveStyle?.Invoke(element);
                 return null;
             }
-            try
-            {
-                ApplyForPlacement(ref element, path);
-                return null;
-            }
-            catch (TemplateApplyException ex) when (ex.NotFound)
-            {
-                applyActiveStyle?.Invoke(element);
-                return Messages.Format("V-62", new Dictionary<string, object> { ["Model"] = modelName, ["名称"] = path });
-            }
+            ApplyForPlacement(ref element, path);
+            return null;
         }
     }
 }

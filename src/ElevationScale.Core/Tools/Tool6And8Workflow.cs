@@ -16,6 +16,9 @@ namespace ElevationScale.Core.Tools
     {
         readonly IDgnHost _host;
         readonly RulerService _service;
+        string _dialogFile;
+        readonly Dictionary<(string Model, string Id), (bool Complete, HashSet<long> Safe)> _confirmed =
+            new Dictionary<(string, string), (bool, HashSet<long>)>();
 
         public bool IsDelete { get; }
         public RangeScopeKind Scope { get; set; } = RangeScopeKind.Selection;
@@ -94,6 +97,8 @@ namespace ElevationScale.Core.Tools
         /// <summary>请求打开确认框（S1 右键 或 AllRulers 左键）。返回 true 表示允许弹出确认框。</summary>
         public bool RequestOpenConfirmDialog(IReadOnlyList<ModelDescriptor> allModels, out List<RulerRecord> dialogCandidates)
         {
+            _confirmed.Clear();
+            _dialogFile = _host.DgnKey;
             dialogCandidates = new List<RulerRecord>();
             if (Scope != RangeScopeKind.AllRulers && SelectedRulers.Count == 0)
             {
@@ -110,6 +115,9 @@ namespace ElevationScale.Core.Tools
             }
             // FLOW-ALL-10：即使仅有结构不完整标尺且 IncludeIncomplete == false，仍允许打开确认框（框内确认按钮灰显）
             dialogCandidates = cands;
+            foreach (var r in baseEligible)
+                _confirmed[(r.Model, r.Instance.InstanceId)] =
+                    (r.Assessment.Status == RulerStatus.Complete, new HashSet<long>(r.Assessment.SafeMembers));
             Stage = "DLG";
             return true;
         }
@@ -117,18 +125,40 @@ namespace ElevationScale.Core.Tools
         public BatchReport ConfirmAndExecute(IReadOnlyList<ModelDescriptor> allModels)
         {
             // T6-07：确认后复核资格，只跳过失效对象，不扩大范围、不二次弹窗
-            var cands = ResolveScopeCandidates(allModels);
+            if (Stage != "DLG" || _dialogFile != _host.DgnKey)
+                throw new HostException("确认范围已失效，请重新选择标尺。");
+            var cands = new List<RulerRecord>();
+            var models = _confirmed.Keys.Select(k => k.Model).Distinct().ToList();
+            foreach (var model in models)
+            foreach (var r in _host.EnumerateRulers(model))
+            {
+                if (r.Instance == null || !r.Assessment.DeleteEligible) continue;
+                var key = (r.Model, r.Instance.InstanceId);
+                if (!_confirmed.TryGetValue(key, out var original)) continue;
+                if (!IncludeIncomplete && (!original.Complete || r.Assessment.Status != RulerStatus.Complete)) continue;
+                if (!r.Assessment.SafeMembers.IsSubsetOf(original.Safe)) continue;
+                cands.Add(r);
+                _confirmed.Remove(key);
+            }
+            int skipped = _confirmed.Values.Count(v => v.Complete || IncludeIncomplete);
+            _confirmed.Clear();
+            Stage = "S1";
             BatchReport rep;
             if (IsDelete)
                 rep = _service.Delete(cands, IncludeIncomplete, KeepCenterline, KeepCenterline ? CenterlineTemplate : "", out _);
             else
                 rep = _service.Explode(cands, IncludeIncomplete);
 
+            if (skipped > 0 && !rep.Cancelled)
+            {
+                rep.Skipped += skipped;
+                _host.Message($"确认后资格或成员变化，另跳过 {skipped} 条标尺。");
+            }
             SelectedRulers.Clear();
             if (Scope == RangeScopeKind.AllRulers)
             {
                 Stage = "RANGE";
-                EmitRangeStatus(allModels);
+                if (!rep.Cancelled) EmitRangeStatus(allModels);
             }
             else Stage = "S1";
             return rep;
@@ -136,6 +166,7 @@ namespace ElevationScale.Core.Tools
 
         public void CancelConfirmDialog()
         {
+            _confirmed.Clear();
             // FLOW-ALL-04 / T6-07 / T8-05：确认框取消/Esc/× 清空并退出工具
             SelectedRulers.Clear();
             Stage = "EXIT";

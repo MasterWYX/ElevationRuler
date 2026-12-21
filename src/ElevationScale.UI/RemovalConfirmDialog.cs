@@ -162,6 +162,7 @@ namespace ElevationScale.UI
                             (r.Assessment.Status == RulerStatus.Complete || _includeIncompleteBox.Checked))
                 .ToList();
 
+            var executable = new HashSet<RulerRecord>(exec);
             var (n, m, h) = RemovalPlanner.Counts(exec.Select(r => (r.Model, r.Visible)));
             string invisPart = h > 0 ? $"（其中 {h} 条当前不可见）" : "";
             _headerLabel.Text = $"是否{verb}选中的高程标尺？将{verb} {n} 个 Model 中的 {m} 条高程标尺{invisPart}";
@@ -186,7 +187,7 @@ namespace ElevationScale.UI
                 {
                     // V-131-C：中间列统计参考文件、已锁定、I-5-B 数据损坏（按实例去重）；未勾选排除的普通不完整标尺不计入任何列
                     int blocked = g.Count(r => !r.Assessment.DeleteEligible && r.Assessment.Status != RulerStatus.DataDamagedA);
-                    int toAct = g.Count(r => exec.Contains(r));
+                    int toAct = g.Count(executable.Contains);
                     int rowIdx = _grid.Rows.Add(g.Key, blocked.ToString(), toAct.ToString());
                     if (string.Equals(g.Key, _activeModel, StringComparison.Ordinal))
                         _grid.Rows[rowIdx].DefaultCellStyle.BackColor = Color.FromArgb(220, 236, 252); // V-131-E

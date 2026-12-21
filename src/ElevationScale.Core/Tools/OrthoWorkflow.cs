@@ -322,7 +322,7 @@ namespace ElevationScale.Core.Tools
             if (!string.IsNullOrEmpty(ElementTemplate) && !_host.TemplateExists(ElementTemplate))
             {
                 summary.GlobalBlocked = true;
-                summary.GlobalBlockReason = "所选 Element Template 已失效，请重新选择。";
+                summary.GlobalBlockReason = $"所选 Element Template 已失效，请重新选择：{ElementTemplate}";
                 _host.Prompt("元素模板不可用");
                 _host.Status(summary.GlobalBlockReason);
                 return summary;

@@ -35,9 +35,10 @@ namespace ElevationScale.Core.Host
             {
                 for (int i = 0; i < reqs.Count; i++)
                 {
-                    if (_h.CancelRequested()) { _h.Rollback(); created.Clear(); rep.Details.Add(M("V-51")); return rep; }
+                    if (_h.CancelRequested()) { created.Clear(); return CancelBatch(); }
                     if (reqs.Count > 500) _h.Progress(i + 1, reqs.Count);
                     var r = reqs[i];
+                    _h.BeginTransaction("创建高程标尺 #" + i);
                     try
                     {
                         var inst = RulerFactory.Create(r.Definition, r.Axis, r.Start, r.End, r.C0, r.E0, r.K, r.Offset, r.Source, r.Mode, NewGuid());
@@ -46,13 +47,15 @@ namespace ElevationScale.Core.Host
                         var warn = new List<string>();
                         var done = _h.CreateRuler(r.Model, inst, RulerFactory.Members(inst), gname, warn);
                         warn.ForEach(_h.Message);
+                        _h.Commit();
                         created.Add(done); rep.Add(EditOutcome.Success);
                     }
-                    catch (Exception ex) { rep.Add(EditOutcome.Failed, $"[{r.Model}] 创建失败：{ex.Message}"); }
+                    catch (Exception ex) { _h.Rollback(); rep.Add(EditOutcome.Failed, $"[{r.Model}] 创建失败：{ex.Message}"); }
                 }
-                _h.Commit(); _h.SaveSequences(seq);
+                if (created.Count > 0) _h.SaveSequences(seq);
+                _h.Commit();
             }
-            catch { _h.Rollback(); throw; }
+            catch { created.Clear(); _h.Rollback(); throw; }
             rep.Details.ForEach(_h.Message);
             return rep;
         }
@@ -114,6 +117,7 @@ namespace ElevationScale.Core.Host
                 if (turnedOn) o++; else rs++;
                 return (EditOutcome.Success, null);
             }, _ => null, (r, ex) => M("V-164", new Args { ["Model"] = r.Model, ["标尺名称"] = r.DisplayName, ["原因"] = ex.Message }));
+            if (rep.Cancelled) { on = restored = 0; return rep; }
             on = o; restored = rs;
             if (rulers.Count == 1 && rep.Skipped == 1 && rep.Details.Count == 1 && rep.Details[0].Contains(M("V-88")))
                 _h.Status(M("V-88"));
@@ -355,6 +359,7 @@ namespace ElevationScale.Core.Host
                 return (EditOutcome.Success, detail);
             }, x => M(replace ? "V-117" : "V-114", new Args { ["a"] = x.Success, ["b"] = x.NoChange, ["c"] = x.Skipped, ["d"] = x.Failed }));
 
+            if (rep.Cancelled) return rep;
             _h.SaveSequences(seq);
             foreach (var kv in oddClearedByModel)
                 _h.Message(M("V-120", new Args { ["Model"] = kv.Key, ["k"] = kv.Value }));
@@ -375,6 +380,7 @@ namespace ElevationScale.Core.Host
                 if (p.KeepCenterStart != null) { _h.DrawLine(r.Model, p.KeepCenterStart, p.KeepCenterEnd, centerTemplate); kept++; }
                 return (EditOutcome.Success, r.Assessment.Status == RulerStatus.Incomplete ? M("V-135", new Args { ["Model"] = r.Model, ["标尺名称"] = r.DisplayName, ["情形"] = r.Assessment.Reason }) : null);
             }, _ => null, (r, ex) => M("V-136", new Args { ["Model"] = r.Model, ["标尺名称"] = r.DisplayName, ["原因"] = ex.Message }));
+            if (rep.Cancelled) { centerlines = 0; return rep; }
             centerlines = kept;
             var s = M("V-132", new Args { ["a"] = rep.Success, ["c"] = rep.Skipped, ["d"] = rep.Failed, ["e"] = kept });
             _h.Status(keepCenterline ? s.Split('；')[0] : s.Split('；')[0].Replace($"，保留中心线 {kept} 条", ""));
@@ -405,6 +411,14 @@ namespace ElevationScale.Core.Host
         }
 
         // ---------------- 公共批处理 ----------------
+        BatchReport CancelBatch()
+        {
+            _h.Rollback();
+            var message = M("V-51");
+            _h.Status(message);
+            return new BatchReport { Cancelled = true, Details = { message } };
+        }
+
         BatchReport Batch(
             string label,
             IList<RulerRecord> rulers,
@@ -414,21 +428,25 @@ namespace ElevationScale.Core.Host
         {
             var rep = new BatchReport();
             _h.BeginTransaction(label);
-            for (int i = 0; i < rulers.Count; i++)
+            try
             {
-                if (_h.CancelRequested()) { _h.Rollback(); _h.Status(M("V-51")); return rep; }
-                if (rulers.Count > 500) _h.Progress(i + 1, rulers.Count);
-                var r = rulers[i];
-                _h.BeginTransaction(label + " #" + i);
-                try { var (o, msg) = one(r); _h.Commit(); rep.Add(o, msg); }
-                catch (Exception ex)
+                for (int i = 0; i < rulers.Count; i++)
                 {
-                    _h.Rollback();
-                    string fmsg = failFormatter != null ? failFormatter(r, ex) : $"[{r.Model}] {r.DisplayName} 失败：{ex.Message}，原标尺已恢复";
-                    rep.Add(EditOutcome.Failed, fmsg);
+                    if (_h.CancelRequested()) return CancelBatch();
+                    if (rulers.Count > 500) _h.Progress(i + 1, rulers.Count);
+                    var r = rulers[i];
+                    _h.BeginTransaction(label + " #" + i);
+                    try { var (o, msg) = one(r); _h.Commit(); rep.Add(o, msg); }
+                    catch (Exception ex)
+                    {
+                        _h.Rollback();
+                        string fmsg = failFormatter != null ? failFormatter(r, ex) : $"[{r.Model}] {r.DisplayName} 失败：{ex.Message}，原标尺已恢复";
+                        rep.Add(EditOutcome.Failed, fmsg);
+                    }
                 }
+                _h.Commit();
             }
-            _h.Commit();
+            catch { _h.Rollback(); throw; }
             rep.Details.ForEach(_h.Message);
             var s = summary(rep); if (s != null) _h.Status(s);
             return rep;

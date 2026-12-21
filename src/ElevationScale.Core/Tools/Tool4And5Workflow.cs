@@ -208,8 +208,7 @@ namespace ElevationScale.Core.Tools
                 }
                 else
                 {
-                    if (SelectedRulers.Contains(hit)) SelectedRulers.Remove(hit);
-                    else SelectedRulers.Add(hit);
+                    if (SelectedRulers.RemoveAll(hit.SameLocalInstance) == 0) SelectedRulers.Add(hit);
                     ExampleRuler = SelectedRulers.LastOrDefault();
                 }
                 return true;
@@ -259,8 +258,7 @@ namespace ElevationScale.Core.Tools
             }
 
             // se / od
-            if (SelectedRulers.Contains(hit)) SelectedRulers.Remove(hit);
-            else SelectedRulers.Add(hit);
+            if (SelectedRulers.RemoveAll(hit.SameLocalInstance) == 0) SelectedRulers.Add(hit);
             ExampleRuler = SelectedRulers.LastOrDefault();
             return true;
         }
@@ -298,7 +296,7 @@ namespace ElevationScale.Core.Tools
         public bool PickMovableEndInSeS2(RulerRecord hit, double projectedCoord)
         {
             if (Mode != "se" || BatchStyleScope || Stage != "S2") return false;
-            if (hit == null || !SelectedRulers.Contains(hit))
+            if (hit == null || !SelectedRulers.Any(hit.SameLocalInstance))
             {
                 _host.Status(Messages.Format("V-74"));
                 return false;

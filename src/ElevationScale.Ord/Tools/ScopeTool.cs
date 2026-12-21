@@ -228,8 +228,7 @@ namespace ElevationScale.Ord.Tools
                 {
                     if (hit.Ruler != null && hit.Ruler.Assessment.Editable && hit.Ruler.Model == Host.ActiveModel)
                     {
-                        if (_t5.SelectedRulers.Contains(hit.Ruler)) _t5.SelectedRulers.Remove(hit.Ruler);
-                        else _t5.SelectedRulers.Add(hit.Ruler);
+                        if (_t5.SelectedRulers.RemoveAll(hit.Ruler.SameLocalInstance) == 0) _t5.SelectedRulers.Add(hit.Ruler);
                         Preview.Highlight(_t5.SelectedRulers);
                     }
                     else if (!hit.IsBlank)
@@ -248,8 +247,7 @@ namespace ElevationScale.Ord.Tools
                 {
                     if (hit.Ruler != null && hit.Ruler.Assessment.DeleteEligible && hit.Ruler.Model == Host.ActiveModel)
                     {
-                        if (_t68.SelectedRulers.Contains(hit.Ruler)) _t68.SelectedRulers.Remove(hit.Ruler);
-                        else _t68.SelectedRulers.Add(hit.Ruler);
+                        if (_t68.SelectedRulers.RemoveAll(hit.Ruler.SameLocalInstance) == 0) _t68.SelectedRulers.Add(hit.Ruler);
                         Preview.Highlight(_t68.SelectedRulers);
                     }
                     else if (!hit.IsBlank)

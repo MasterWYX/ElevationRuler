@@ -56,6 +56,10 @@ namespace ElevationScale.Core.Host
         public bool Visible = true;                           // F-29 Vi
         public ISet<long> OddHiddenLabels = new HashSet<long>();
         public string DisplayName => GroupName ?? "(未命名)";
+        public bool SameLocalInstance(RulerRecord other) =>
+            ReferenceEquals(this, other) || (other != null && Model == other.Model &&
+            Assessment?.IsReference == false && other.Assessment?.IsReference == false &&
+            !string.IsNullOrEmpty(Instance?.InstanceId) && Instance.InstanceId == other.Instance?.InstanceId);
     }
 
     public sealed class HostException : Exception
