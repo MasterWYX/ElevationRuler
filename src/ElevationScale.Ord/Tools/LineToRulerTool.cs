@@ -218,7 +218,7 @@ namespace ElevationScale.Ord.Tools
         protected override bool OnDataButton(DgnButtonEvent ev)
         {
             var models = Host.EnumerateModelDescriptors();
-            var hit = Pick(ev);
+            var hit = Pick(ev, resolveRuler: false);
 
             if (_ctrl.Stage == "SEL")
             {
@@ -414,9 +414,14 @@ namespace ElevationScale.Ord.Tools
         public static List<LineCandidate> FromPreselection(IReadOnlyList<ModelDescriptor> models)
         {
             var res = new List<LineCandidate>();
+            var batch = new Dictionary<IntPtr, HashSet<long>>();
             foreach (var (el, mr) in SelectionSetReader.RawElements())
             {
-                var c = FromPickedElement(el, mr, models);
+                var dm = el.DgnModel;
+                if (dm == null) continue;
+                if (!batch.TryGetValue(dm.GetNative(), out var members))
+                    batch.Add(dm.GetNative(), members = RulerIndex.LocalMembers(dm));
+                var c = FromPickedElement(el, mr, models, members);
                 if (c != null) res.Add(c);
             }
             return res;
@@ -452,9 +457,7 @@ namespace ElevationScale.Ord.Tools
             if (dm != null)
             {
                 var cache = dm.GetLevelCache();
-                var rulerMembers = new HashSet<long>(NamedGroupStore.ModuleGroups(dm)
-                    .SelectMany(g => NamedGroupStore.GetMemberDetails(g, dm))
-                    .Where(m => !m.IsReference).Select(m => m.ElementId));
+                var rulerMembers = RulerIndex.LocalMembers(dm);
                 foreach (Element el in dm.GetGraphicElements())
                 {
                     if (el == null || el.IsDeleted || el.IsInvisible) continue;
@@ -483,7 +486,7 @@ namespace ElevationScale.Ord.Tools
             catch (Exception) { }
         }
 
-        public static LineCandidate FromPickedElement(Element el, DgnModelRef hitModelRef, IReadOnlyList<ModelDescriptor> allModels)
+        public static LineCandidate FromPickedElement(Element el, DgnModelRef hitModelRef, IReadOnlyList<ModelDescriptor> allModels, HashSet<long> members = null)
         {
             if (el == null) return null;
             var activeModel = Session.Instance.GetActiveDgnModel();
@@ -496,15 +499,18 @@ namespace ElevationScale.Ord.Tools
 
             DTransform3d tf = DTransform3d.Identity;
             string attKey = "", attDisp = "";
-            if (hitModelRef is DgnAttachment att)
+            if (isRef)
             {
+                var att = hitModelRef as DgnAttachment ?? el.DgnModelRef as DgnAttachment;
+                if (att == null || att.IsMissingFile || att.IsMissingModel) return null;
                 tf = OrthoGeometry.GetAttachmentTransformToRoot(att, !targetRoot.Is3d);
-                attKey = ElementIdUtil.ToLong(att.GetElementId()).ToString(CultureInfo.InvariantCulture);
+                attKey = OrthoGeometry.AttachmentPath(att);
                 attDisp = att.AttachFileName ?? att.LogicalName ?? "Ref";
             }
 
             string layerName = el.DgnModel?.GetLevelCache().GetLevel(el.LevelId)?.Name ?? "Default";
-            return BuildCandidate(el, targetRoot, targetModelName, targetModelId, tf, attKey, attDisp, layerName);
+            return BuildCandidate(el, targetRoot, targetModelName, targetModelId, tf, attKey, attDisp, layerName,
+                members ?? RulerIndex.LocalMembers(el.DgnModel));
         }
 
         static LineCandidate BuildCandidate(
@@ -515,13 +521,9 @@ namespace ElevationScale.Ord.Tools
             DTransform3d toRootUor,
             string attPath,
             string attDisplay,
-            string layerName, HashSet<long> rulerMembers = null)
+            string layerName, HashSet<long> rulerMembers)
         {
-            bool isRuler = false;
-            if (rulerMembers == null) isRuler = RulerIndex.Find(OrdHost.Instance, el) != null;
-            else
-                for (var current = el; current != null; current = current.ParentElement)
-                    if (rulerMembers.Contains(ElementIdUtil.ToLong(current.ElementId))) { isRuler = true; break; }
+            bool isRuler = RulerIndex.IsMember(el, rulerMembers);
             string srcFile = el.DgnModel?.GetDgnFile()?.GetFileName() ?? "";
             string srcModel = el.DgnModel?.ModelName ?? "";
             long eid = ElementIdUtil.ToLong(el.ElementId);

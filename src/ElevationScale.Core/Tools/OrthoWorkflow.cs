@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace ElevationScale.Core.Tools
@@ -21,8 +20,28 @@ namespace ElevationScale.Core.Tools
         public bool IsLocked;
         public List<List<double[]>> SubElements = new List<List<double[]>>();
 
-        public string GeometrySignature =>
-            string.Join(";", SubElements.Select(s => string.Join("|", s.Select(p => $"{p[0]:F6},{p[1]:F6},{p[2]:F6}"))));
+        public bool MatchesSource(OrthoInputItem current)
+        {
+            if (current == null || Id != current.Id || ElementId != current.ElementId ||
+                Kind != current.Kind || IsReference != current.IsReference ||
+                !current.IsSupportedType || current.IsRulerMember || current.IsFailedDiagnosticCell ||
+                SubElements == null || current.SubElements == null || SubElements.Count != current.SubElements.Count)
+                return false;
+            for (int i = 0; i < SubElements.Count; i++)
+            {
+                var a = SubElements[i];
+                var b = current.SubElements[i];
+                if (a == null || b == null || a.Count != b.Count) return false;
+                for (int j = 0; j < a.Count; j++)
+                {
+                    var p = a[j];
+                    var q = b[j];
+                    if (p == null || q == null || p.Length < 3 || q.Length < 3 ||
+                        p[0] != q[0] || p[1] != q[1] || p[2] != q[2]) return false;
+                }
+            }
+            return true;
+        }
     }
 
     /// <summary>13.8 Preview 方向箭头几何：位于结果预览线累计长度 50% 中点，指向生成方向。</summary>
@@ -107,6 +126,7 @@ namespace ElevationScale.Core.Tools
 
         readonly IOrthoExecutionHost _host;
         readonly List<OrthoInputItem> _selected = new List<OrthoInputItem>();
+        readonly HashSet<string> _selectedIds = new HashSet<string>(StringComparer.Ordinal);
 
         public string AxisMode { get; private set; } = FirstUseDefaults.Tool7Axis; // 自动 / X / Y / Z
         public Anchor AnchorMode { get; set; } = Anchor.Start;
@@ -137,6 +157,7 @@ namespace ElevationScale.Core.Tools
         public void Start(IEnumerable<OrthoInputItem> preselection = null)
         {
             _selected.Clear();
+            _selectedIds.Clear();
             SetAxisMode(AxisMode);
             Stage = "S1";
             if (preselection != null)
@@ -175,8 +196,12 @@ namespace ElevationScale.Core.Tools
                 }
                 return false;
             }
-            if (_selected.All(x => x.Id != item.Id))
-                _selected.Add(item);
+            if (!_selectedIds.Add(item.Id))
+            {
+                if (!silentReject) _host.Prompt($"已选择该线元，当前共 {_selected.Count} 个");
+                return false;
+            }
+            _selected.Add(item);
             if (!silentReject)
             {
                 _host.Prompt($"已选 {_selected.Count} 个");
@@ -235,6 +260,8 @@ namespace ElevationScale.Core.Tools
             }
             _selected.Clear();
             _selected.AddRange(keep);
+            _selectedIds.Clear();
+            foreach (var item in keep) _selectedIds.Add(item.Id);
             if (_selected.Count == 0) Stage = "S1";
         }
 
@@ -338,17 +365,24 @@ namespace ElevationScale.Core.Tools
                 foreach (var snap in _selected)
                 {
                     // 执行前复核（失效或源几何已变化 → 计跳过，不入失败 Cell）
-                    var fresh = _host.ReReadCurrent(snap);
+                    OrthoInputItem fresh;
+                    try { fresh = _host.ReReadCurrent(snap); }
+                    catch (Host.HostException ex)
+                    {
+                        summary.Skipped++;
+                        reasons.Add($"元素 {snap.ElementId}：复核失败，已跳过（{ex.Message}）。");
+                        continue;
+                    }
                     if (fresh == null)
                     {
                         summary.Skipped++;
                         reasons.Add($"元素 {snap.ElementId}：元素已删除或不可访问，本次已跳过。");
                         continue;
                     }
-                    if (fresh.GeometrySignature != snap.GeometrySignature)
+                    if (!snap.MatchesSource(fresh))
                     {
                         summary.Skipped++;
-                        reasons.Add($"元素 {snap.ElementId}：Preview 后源几何发生变化，本次已跳过。");
+                        reasons.Add($"元素 {snap.ElementId}：Preview 后源身份、几何或资格发生变化，本次已跳过。");
                         continue;
                     }
 
@@ -373,12 +407,15 @@ namespace ElevationScale.Core.Tools
                     }
 
                     bool attrDegraded;
+                    _host.BeginTransaction("写入正交结果");
                     try
                     {
                         attrDegraded = _host.WriteOrthoResult(fresh, conv, ElementTemplate);
+                        _host.Commit();
                     }
                     catch (Exception ex)
                     {
+                        _host.Rollback();
                         summary.Failed++;
                         failedItems.Add(fresh);
                         reasons.Add($"元素 {snap.ElementId}：结果元素创建失败（{ex.Message}），原元素已保留。");
@@ -394,10 +431,15 @@ namespace ElevationScale.Core.Tools
                     // 13.7 原元素处理矩阵：仅 Active Model 非 Civil 原元素在未勾选保留时删除；Civil / Reference 永不删除
                     if (!KeepOriginal && !fresh.IsReference && !fresh.IsCivil)
                     {
-                        if (fresh.IsLocked || !_host.TryDeleteSourceElement(fresh))
+                        if (fresh.IsLocked)
                         {
                             opDegraded = true;
                             reasons.Add($"元素 {snap.ElementId}：锁定原元素无法删除；结果创建成功，记为操作降级。");
+                        }
+                        else if (!TrySavedOperation("删除正交源元素", () => _host.TryDeleteSourceElement(fresh), out var error))
+                        {
+                            opDegraded = true;
+                            reasons.Add($"元素 {snap.ElementId}：源元素删除失败（{error}），保留原元素和结果，记为操作降级。");
                         }
                     }
                     if (attrDegraded)
@@ -418,18 +460,11 @@ namespace ElevationScale.Core.Tools
                         FailedInputs = failedItems,
                     };
                     summary.FailedCell = spec;
-                    try
-                    {
-                        summary.FailedCellCreated = _host.CreateFailedDiagnosticCell(spec);
-                        if (!summary.FailedCellCreated) summary.FailedCellCreationError = true;
-                    }
-                    catch (Exception)
-                    {
-                        summary.FailedCellCreated = false;
-                        summary.FailedCellCreationError = true;
-                    }
+                    summary.FailedCellCreated = TrySavedOperation("创建正交失败诊断 Cell",
+                        () => _host.CreateFailedDiagnosticCell(spec), out var cellError);
+                    summary.FailedCellCreationError = !summary.FailedCellCreated;
                     if (summary.FailedCellCreationError)
-                        reasons.Add("正常结果已保留；未能创建失败诊断 Cell。");
+                        reasons.Add($"正常结果已保留；未能创建失败诊断 Cell（{cellError}）。");
                 }
 
                 _host.Commit();
@@ -464,8 +499,27 @@ namespace ElevationScale.Core.Tools
 
             // 13.8：执行完成后清空本轮选择，保留参数，自动返回 S1 Locate
             _selected.Clear();
+            _selectedIds.Clear();
             Stage = "S1";
             return summary;
+        }
+
+        bool TrySavedOperation(string label, Func<bool> operation, out string error)
+        {
+            _host.BeginTransaction(label);
+            try
+            {
+                if (operation())
+                {
+                    _host.Commit();
+                    error = null;
+                    return true;
+                }
+                error = "宿主返回失败";
+            }
+            catch (Exception ex) { error = ex.Message; }
+            _host.Rollback();
+            return false;
         }
 
         static double Dist3(double[] a, double[] b) =>

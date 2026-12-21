@@ -18,16 +18,28 @@ namespace ElevationScale.Ord.Tools
     /// </summary>
     internal static class OrthoGeometry
     {
-        public static DTransform3d GetAttachmentTransformToRoot(DgnModelRef modelRef, bool scaleZfor2d)
+        static List<DgnAttachment> AttachmentChain(DgnModelRef modelRef)
         {
             var chain = new List<DgnAttachment>();
             var cur = modelRef;
-            int guard = 0;
-            while (cur is DgnAttachment att && ++guard < 32)
+            var visited = new HashSet<IntPtr>();
+            while (cur is DgnAttachment att)
             {
-                chain.Insert(0, att);
+                if (!visited.Add(att.GetNative()) || att.IsMissingFile || att.IsMissingModel)
+                    throw new Core.Host.HostException("参考附件路径循环或已失效");
+                chain.Add(att);
                 cur = att.GetParent();
             }
+            chain.Reverse();
+            return chain;
+        }
+
+        public static string AttachmentPath(DgnAttachment att) => string.Join("/", AttachmentChain(att)
+            .Select(x => ElementIdUtil.ToLong(x.GetElementId()).ToString(CultureInfo.InvariantCulture)));
+
+        public static DTransform3d GetAttachmentTransformToRoot(DgnModelRef modelRef, bool scaleZfor2d)
+        {
+            var chain = AttachmentChain(modelRef);
             var total = DTransform3d.Identity;
             foreach (var a in chain)
             {
@@ -142,22 +154,23 @@ namespace ElevationScale.Ord.Tools
             return RulerElementBuilder.Meters(targetModel, q);
         }
 
-        public static OrthoInputItem ReadInputSnapshot(Element el, DgnModelRef rootModelRef)
+        public static OrthoInputItem ReadInputSnapshot(Element el, DgnModelRef rootModelRef, HashSet<long> members = null)
         {
             if (el == null) return null;
             var activeModel = Session.Instance.GetActiveDgnModel();
             if (activeModel == null) return null;
 
             bool isRef = rootModelRef is DgnAttachment || (el.DgnModelRef != null && el.DgnModelRef.IsDgnAttachment);
-            var tf = rootModelRef is DgnAttachment att
+            var att = rootModelRef as DgnAttachment ?? el.DgnModelRef as DgnAttachment;
+            if (isRef && att == null) return null;
+            var tf = att != null
                 ? GetAttachmentTransformToRoot(att, !activeModel.Is3d)
                 : DTransform3d.Identity;
 
             string fileKey = el.DgnModel?.GetDgnFile()?.GetFileName() ?? "";
             long eid = ElementIdUtil.ToLong(el.ElementId);
-            string id = (isRef && rootModelRef is DgnAttachment a
-                ? "R:" + ElementIdUtil.ToLong(a.GetElementId()).ToString(CultureInfo.InvariantCulture) + "|"
-                : "L|") + fileKey + "|" + eid.ToString(CultureInfo.InvariantCulture);
+            string id = (isRef ? "R:" + AttachmentPath(att) + "|" : "L|") +
+                fileKey + "|" + el.DgnModel?.ModelName + "|" + eid.ToString(CultureInfo.InvariantCulture);
 
             var kind = el.ElementType == MSElementType.ComplexString ? OrthoElementKind.ComplexChain
                      : el.ElementType == MSElementType.LineString ? OrthoElementKind.LineString
@@ -170,7 +183,7 @@ namespace ElevationScale.Ord.Tools
                 ElementId = eid,
                 Kind = kind,
                 IsSupportedType = supported,
-                IsRulerMember = RulerIndex.Find(OrdHost.Instance, el) != null,
+                IsRulerMember = RulerIndex.IsMember(el, members ?? RulerIndex.LocalMembers(el.DgnModel)),
                 IsFailedDiagnosticCell = IsFailedDiagnosticCell(el),
                 IsReference = isRef,
                 IsCivil = IsCivilElement(el),
@@ -229,20 +242,24 @@ namespace ElevationScale.Ord.Tools
 
         static bool InheritSourceSymbology(DgnModel activeModel, Element src, Element dst)
         {
-            if (src == null || dst == null) return false;
+            if (src == null || dst == null) throw new Core.Host.HostException("源元素或目标元素不可用");
+            var srcLevel = src.DgnModel?.GetLevelCache().GetLevel(src.LevelId);
+            if (srcLevel == null || !srcLevel.IsValid || string.IsNullOrEmpty(srcLevel.Name))
+                throw new Core.Host.HostException("无法读取源元素图层");
+            var targetLevelId = EnsureLevelByName(activeModel.GetDgnFile(), srcLevel.Name);
+            using (var levelSetter = new ElementPropertiesSetter())
+            {
+                levelSetter.SetChangeEntireElement(true);
+                levelSetter.SetLevel(targetLevelId);
+                levelSetter.Apply(dst);
+            }
             bool degraded = false;
             try
             {
-                LevelId targetLevelId = Settings.ActiveLevelId;
-                var srcLevel = src.DgnModel?.GetLevelCache().GetLevel(src.LevelId);
-                if (srcLevel != null && !string.IsNullOrEmpty(srcLevel.Name))
-                    targetLevelId = EnsureLevelByName(activeModel.GetDgnFile(), srcLevel.Name);
-
                 using (var getter = new ElementPropertiesGetter(src))
                 using (var setter = new ElementPropertiesSetter())
                 {
                     setter.SetChangeEntireElement(true);
-                    setter.SetLevel(targetLevelId);
                     setter.SetColor(getter.Color);
                     setter.SetWeight(getter.Weight);
                     try { setter.SetLinestyle(getter.LineStyleId, getter.LineStyle); }

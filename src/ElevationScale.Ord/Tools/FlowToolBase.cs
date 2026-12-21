@@ -102,12 +102,12 @@ namespace ElevationScale.Ord.Tools
             public bool IsBlank => Element == null;
         }
 
-        protected HitInfo Pick(DgnButtonEvent ev)
+        protected HitInfo Pick(DgnButtonEvent ev, bool resolveRuler = true)
         {
             var path = DoLocate(ev, true, 0);
             var el = path?.GetHeadElement() ?? path?.GetCursorElement();
             if (el == null) return new HitInfo();
-            var ruler = RulerIndex.Find(Host, el);
+            var ruler = !resolveRuler || path.GetRoot() is DgnAttachment ? null : RulerIndex.Find(Host, el);
             bool textLike = TextQuery.GetAsTextQuery(el) != null || el is CellHeaderElement || el is SharedCellElement;
             return new HitInfo
             {
@@ -184,17 +184,43 @@ namespace ElevationScale.Ord.Tools
 
     internal static class RulerIndex
     {
-        public static RulerRecord Find(OrdHost host, Element el)
+        public static RulerRecord Find(OrdHost host, Element el,
+            Dictionary<IntPtr, Dictionary<long, RulerRecord>> batch = null)
         {
-            if (el == null) return null;
-            string model = el.DgnModel?.ModelName ?? host.ActiveModel;
+            var dm = el?.DgnModel;
+            if (dm == null || el.DgnModelRef?.IsDgnAttachment == true ||
+                dm.GetNative() != OrdHost.ResolveModel(host.ActiveModel)?.GetNative()) return null;
+            var key = dm.GetNative();
+            if (batch == null) batch = new Dictionary<IntPtr, Dictionary<long, RulerRecord>>();
+            if (!batch.TryGetValue(key, out var members))
+            {
+                members = new Dictionary<long, RulerRecord>();
+                foreach (var r in host.EnumerateRulers(dm.ModelName))
+                {
+                    if (r.Facts.InReferenceFile) continue;
+                    foreach (var id in r.Facts.CurrentGroupMembers)
+                        if (!r.Facts.ReferenceMembers.Contains(id) && !members.ContainsKey(id)) members.Add(id, r);
+                }
+                batch.Add(key, members);
+            }
             for (var cur = el; cur != null; cur = cur.ParentElement)
             {
                 long id = ElementIdUtil.ToLong(cur.ElementId);
-                var hit = host.EnumerateRulers(model).FirstOrDefault(r => r.Facts.CurrentGroupMembers.Contains(id));
-                if (hit != null) return hit;
+                if (members.TryGetValue(id, out var hit)) return hit;
             }
             return null;
+        }
+
+        public static HashSet<long> LocalMembers(DgnModel dm) =>
+            new HashSet<long>(NamedGroupStore.ModuleGroups(dm)
+                .SelectMany(g => NamedGroupStore.GetMemberDetails(g, dm))
+                .Where(m => !m.IsReference).Select(m => m.ElementId));
+
+        public static bool IsMember(Element el, HashSet<long> members)
+        {
+            for (var cur = el; cur != null; cur = cur.ParentElement)
+                if (members.Contains(ElementIdUtil.ToLong(cur.ElementId))) return true;
+            return false;
         }
     }
 }

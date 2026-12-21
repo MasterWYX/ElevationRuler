@@ -76,9 +76,14 @@ namespace ElevationScale.Ord.Tools
             _ctrl.ElementTemplate = SessionMemory.Instance.Get(dgn, "t7", "tpl", FirstUseDefaults.ElementTemplate);
 
             var preSnaps = new List<OrthoInputItem>();
+            var batch = new Dictionary<IntPtr, HashSet<long>>();
             foreach (var (el, mr) in SelectionSetReader.RawElements())
             {
-                var s = OrthoGeometry.ReadInputSnapshot(el, mr);
+                var dm = el.DgnModel;
+                if (dm == null) continue;
+                if (!batch.TryGetValue(dm.GetNative(), out var members))
+                    batch.Add(dm.GetNative(), members = RulerIndex.LocalMembers(dm));
+                var s = OrthoGeometry.ReadInputSnapshot(el, mr, members);
                 if (s != null)
                 {
                     _sourceMap[s.Id] = (el, mr);
@@ -168,7 +173,7 @@ namespace ElevationScale.Ord.Tools
                 return true;
             }
 
-            var hit = Pick(ev);
+            var hit = Pick(ev, resolveRuler: false);
             if (!hit.IsBlank)
             {
                 var snap = OrthoGeometry.ReadInputSnapshot(hit.Element, hit.RootModelRef);
@@ -207,10 +212,8 @@ namespace ElevationScale.Ord.Tools
         protected override void OnDynamicFrame(DgnButtonEvent ev)
         {
             if (_ctrl == null || _ctrl.Stage != "S2") return;
-            int drawn = 0;
             foreach (var (_, ortho, _) in _ctrl.BuildPreview())
             {
-                if (++drawn > 1500) break; // TECH-21 大批量预览节流保护
                 Preview.OrthoResultWithHollowArrow(ortho);
             }
         }

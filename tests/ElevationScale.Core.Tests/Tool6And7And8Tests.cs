@@ -130,24 +130,91 @@ public class Tool6And7And8Tests
         public HashSet<string> DeletedIds = new HashSet<string>(StringComparer.Ordinal);
         public List<FailedCellSpec> CreatedCells = new List<FailedCellSpec>();
         public List<string> Statuses = new List<string>(), Prompts = new List<string>(), Messages = new List<string>();
-        public int TxDepth;
+        readonly Stack<(int Written, int Cells, HashSet<string> Deleted)> _marks =
+            new Stack<(int, int, HashSet<string>)>();
+        public int TxDepth => _marks.Count;
+        public bool FailCell, FailDelete;
 
         public bool TemplateExists(string path) => ValidTemplates.Contains(path);
-        public void BeginTransaction(string label) => TxDepth++;
-        public void Commit() => TxDepth--;
-        public void Rollback() => TxDepth--;
+        public void BeginTransaction(string label) => _marks.Push((Written.Count, CreatedCells.Count, new HashSet<string>(DeletedIds)));
+        public void Commit() => _marks.Pop();
+        public void Rollback()
+        {
+            var mark = _marks.Pop();
+            Written.RemoveRange(mark.Written, Written.Count - mark.Written);
+            CreatedCells.RemoveRange(mark.Cells, CreatedCells.Count - mark.Cells);
+            DeletedIds = mark.Deleted;
+        }
         public OrthoInputItem ReReadCurrent(OrthoInputItem s) => LiveItems.TryGetValue(s.Id, out var cur) ? cur : null;
         public bool WriteOrthoResult(OrthoInputItem src, OrthoResult ortho, string tpl)
         {
-            if (FailWriteIds.Contains(src.Id)) throw new InvalidOperationException("模拟写入失败");
             Written.Add((src, ortho, tpl));
+            if (FailWriteIds.Contains(src.Id)) throw new InvalidOperationException("模拟部分写入后失败");
             return false;
         }
-        public bool TryDeleteSourceElement(OrthoInputItem src) { DeletedIds.Add(src.Id); return true; }
-        public bool CreateFailedDiagnosticCell(FailedCellSpec spec) { CreatedCells.Add(spec); return true; }
+        public bool TryDeleteSourceElement(OrthoInputItem src)
+        {
+            DeletedIds.Add(src.Id);
+            if (FailDelete) throw new InvalidOperationException("源删除故障");
+            return true;
+        }
+        public bool CreateFailedDiagnosticCell(FailedCellSpec spec) { CreatedCells.Add(spec); return !FailCell; }
         public void Status(string t) => Statuses.Add(t);
         public void Prompt(string t) => Prompts.Add(t);
         public void Message(string t) => Messages.Add(t);
+    }
+
+    static OrthoInputItem Line(long id) => new OrthoInputItem
+    {
+        Id = id.ToString(), ElementId = id,
+        SubElements = new List<List<double[]>> { new List<double[]> { new[] { 0.0, 0, 0 }, new[] { 2.0, 0, 0 } } },
+    };
+
+    [Fact]
+    public void TC_T7_07_ChangedInputsAreSkippedAndDuplicateSelectionIsNotCounted()
+    {
+        var host = new FakeOrthoHost();
+        var tool = new Tool7Controller(host) { KeepOriginal = false };
+        tool.Start();
+        var items = Enumerable.Range(1, 6).Select(i => Line(i)).ToArray();
+        Assert.Equal((6, 6), tool.BoxSelect(items.Concat(items)));
+        tool.HandleReset();
+        foreach (var item in items) host.LiveItems[item.Id] = Line(item.ElementId);
+        host.LiveItems["1"].SubElements[0][1][0] += 0.0000001;
+        host.LiveItems["2"].IsRulerMember = true;
+        host.LiveItems["3"].IsFailedDiagnosticCell = true;
+        host.LiveItems["4"].Kind = OrthoElementKind.LineString;
+        host.LiveItems["5"].IsReference = true;
+        host.LiveItems["6"].IsSupportedType = false;
+        var result = tool.Execute();
+        Assert.Equal(6, result.Skipped);
+        Assert.Empty(host.Written);
+        Assert.Empty(host.CreatedCells);
+        Assert.Empty(host.DeletedIds);
+        Assert.Equal(0, host.TxDepth);
+        Assert.True(tool.TryAcceptCandidate(items[0]));
+    }
+
+    [Fact]
+    public void TC_T7_07_FailedOperationsRestoreOnlyTheirOwnChanges()
+    {
+        var host = new FakeOrthoHost { FailCell = true, FailDelete = true };
+        var tool = new Tool7Controller(host) { KeepOriginal = false };
+        host.LiveItems["1"] = Line(1);
+        host.LiveItems["2"] = Line(2);
+        host.FailWriteIds.Add("1");
+        tool.Start(host.LiveItems.Values);
+        tool.HandleReset();
+        var result = tool.Execute();
+        Assert.Equal(1, result.Succeeded);
+        Assert.Equal(1, result.Failed);
+        Assert.Equal(1, result.Degraded);
+        Assert.True(result.FailedCellCreationError);
+        Assert.Equal("2", Assert.Single(host.Written).Src.Id);
+        Assert.Empty(host.CreatedCells);
+        Assert.Empty(host.DeletedIds);
+        Assert.Equal(0, host.TxDepth);
+        Assert.Contains("源删除故障", result.MessageWindowText);
     }
 
     [Fact]

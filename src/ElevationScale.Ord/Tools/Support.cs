@@ -281,15 +281,13 @@ namespace ElevationScale.Ord.Tools
         public static List<RulerRecord> Rulers(OrdHost host)
         {
             var list = new List<RulerRecord>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var (el, _) in RawElements())
+            var batch = new Dictionary<IntPtr, Dictionary<long, RulerRecord>>();
+            var seen = new HashSet<RulerRecord>();
+            foreach (var (el, mr) in RawElements())
             {
-                var r = RulerIndex.Find(host, el);
-                if (r != null)
-                {
-                    string key = r.Instance?.InstanceId ?? (r.Model + "|" + r.GroupName);
-                    if (seen.Add(key)) list.Add(r);
-                }
+                if (mr is DgnAttachment) continue;
+                var r = RulerIndex.Find(host, el, batch);
+                if (r != null && seen.Add(r)) list.Add(r);
             }
             return list;
         }

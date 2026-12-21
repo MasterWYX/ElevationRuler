@@ -83,7 +83,7 @@ namespace ElevationScale.Ord.Tools
 
         protected override bool OnDataButton(DgnButtonEvent ev)
         {
-            var hit = Pick(ev);
+            var hit = Pick(ev, resolveRuler: false);
             var dm = Session.Instance.GetActiveDgnModel();
             if (dm == null) return true;
             var pt = RulerElementBuilder.Meters(dm, ev.Point); // T3-03：ev.Point 已含 AccuDraw / ACS 当前深度
