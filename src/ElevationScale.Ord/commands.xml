@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<KeyinTree xmlns="http://www.bentley.com/schemas/1.0/MicroStation/AddIn/KeyinTree.xsd">
+  <RootKeyinTable ID="root">
+    <Keyword SubtableRef="es" CommandClass="MacroCommand" CommandWord="ELEVSCALE"><Options Required="true" /></Keyword>
+  </RootKeyinTable>
+  <SubKeyinTables>
+    <KeyinTable ID="es">
+      <Keyword CommandWord="MANAGER" /><Keyword CommandWord="LINE" /><Keyword CommandWord="DRAW" /><Keyword CommandWord="EDIT" />
+      <Keyword CommandWord="SYNC" /><Keyword CommandWord="REPLACE" /><Keyword CommandWord="DELETE" /><Keyword CommandWord="EXPLODE" /><Keyword CommandWord="ORTHO" />
+    </KeyinTable>
+  </SubKeyinTables>
+  <KeyinHandlers>
+    <KeyinHandler Keyin="ELEVSCALE MANAGER" Function="ElevationScale.Ord.Keyins.Manager" />
+    <KeyinHandler Keyin="ELEVSCALE LINE" Function="ElevationScale.Ord.Keyins.Line" />
+    <KeyinHandler Keyin="ELEVSCALE DRAW" Function="ElevationScale.Ord.Keyins.Draw" />
+    <KeyinHandler Keyin="ELEVSCALE EDIT" Function="ElevationScale.Ord.Keyins.Edit" />
+    <KeyinHandler Keyin="ELEVSCALE SYNC" Function="ElevationScale.Ord.Keyins.Sync" />
+    <KeyinHandler Keyin="ELEVSCALE REPLACE" Function="ElevationScale.Ord.Keyins.Replace" />
+    <KeyinHandler Keyin="ELEVSCALE DELETE" Function="ElevationScale.Ord.Keyins.Delete" />
+    <KeyinHandler Keyin="ELEVSCALE EXPLODE" Function="ElevationScale.Ord.Keyins.Explode" />
+    <KeyinHandler Keyin="ELEVSCALE ORTHO" Function="ElevationScale.Ord.Keyins.Ortho" />
+  </KeyinHandlers>
+</KeyinTree>

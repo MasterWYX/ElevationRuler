@@ -1,0 +1,356 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
+using ElevationScale.Core;
+
+namespace ElevationScale.UI
+{
+    /// <summary>
+    /// 右栏参数区（PRD 3.2 表）：
+    /// - 联动灰显保留原值（T1-10）；
+    /// - 标注位置切换默认对齐点（T1-13：右侧 → 左中，左侧 → 右中）；
+    /// - 元素模板采用结构树下拉（TPL-01/02，默认空 = “使用当前活动元素样式”），不设“使用元素模板”开关（T1-14）；
+    /// - 文字样式区分来源（当前 DGN / 参考 / DGNLib，T1-08）；
+    /// - 支持任意数值输入以进行真实约束校验（如 0.3 高程增量、0 文字高度、双侧 0 宽度触发 V-160 并清除预览，T1-05）。
+    /// </summary>
+    public sealed class ParamPanel : TableLayoutPanel
+    {
+        public event Action Changed;
+        public RulerDefinition Current { get; private set; }
+
+        readonly TextBox _name = new TextBox();
+        readonly TextBox _step = new TextBox();
+        readonly TextBox _lw = new TextBox();
+        readonly TextBox _rw = new TextBox();
+        readonly TemplateTreePicker _tpl = new TemplateTreePicker { EmptyText = TemplateCatalog.ActiveStyleText };
+        readonly ComboBox _ticks = SideCombo();
+        readonly TextBox _tm = new TextBox();
+        readonly TextBox _ltl = new TextBox();
+        readonly TextBox _rtl = new TextBox();
+        readonly ComboBox _labels = SideCombo();
+        readonly TextBox _lm = new TextBox();
+        readonly TextBox _dist = new TextBox();
+        readonly ComboBox _dec = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly ComboBox _tstyle = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown };
+        readonly TextBox _th = new TextBox();
+        readonly ComboBox _just = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+
+        List<TextStyleOption> _styleOptions = new List<TextStyleOption>();
+        readonly Dictionary<string, string> _displayToStoredStyle = new Dictionary<string, string>(StringComparer.Ordinal);
+        bool _binding;
+        bool _parseInvalid;
+
+        public TemplateTreePicker TemplatePicker => _tpl;
+        public ComboBox TextStyleCombo => _tstyle;
+        public ComboBox TicksCombo => _ticks;
+        public ComboBox LabelsCombo => _labels;
+        public ComboBox JustificationCombo => _just;
+        public TextBox NameBox => _name;
+        public TextBox StepBox => _step;
+        public TextBox LeftWidthBox => _lw;
+        public TextBox RightWidthBox => _rw;
+        public TextBox TickMultipleBox => _tm;
+        public TextBox LeftTickLenBox => _ltl;
+        public TextBox RightTickLenBox => _rtl;
+        public TextBox LabelMultipleBox => _lm;
+        public TextBox LabelDistanceBox => _dist;
+        public ComboBox DecimalsCombo => _dec;
+        public TextBox TextHeightBox => _th;
+        public bool HasParseError => _parseInvalid;
+
+        public ParamPanel(Func<List<string>> templateCatalogLoader = null, IEnumerable<TextStyleOption> textStyles = null)
+        {
+            ColumnCount = 2;
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            Padding = new Padding(6);
+            ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+            _dec.Items.AddRange(new object[] { "0", "1", "2", "3" });
+            foreach (TextJust j in Enum.GetValues(typeof(TextJust)))
+                _just.Items.Add(JustText(j));
+
+            AddRow("标尺名称", _name);
+            AddRow("高程增量(m)", _step);
+            AddRow("左侧标尺宽度(m)", _lw);
+            AddRow("右侧标尺宽度(m)", _rw);
+            AddRow("元素模板", _tpl);
+            AddRow("添加刻度线", _ticks);
+            AddRow("按高程增量倍数创建", _tm);
+            AddRow("左侧刻度线长度(m)", _ltl);
+            AddRow("右侧刻度线长度(m)", _rtl);
+            AddRow("标注位置", _labels);
+            AddRow("按高程增量倍数标注", _lm);
+            AddRow("距标尺中线距离(m)", _dist);
+            AddRow("小数位数", _dec);
+            AddRow("文字样式", _tstyle);
+            AddRow("文字高度(mm)", _th);
+            AddRow("文字对齐点", _just);
+
+            if (templateCatalogLoader != null)
+                _tpl.LoadCatalog(templateCatalogLoader);
+            LoadTextStyles(textStyles);
+
+            _labels.SelectedIndexChanged += (s, e) =>
+            {
+                if (_binding || Current == null) return;
+                _just.SelectedIndex = (int)DefinitionValidator.DefaultJustFor((SideOption)_labels.SelectedIndex, (TextJust)_just.SelectedIndex);
+                PullAndNotify();
+            };
+
+            foreach (var tb in new[] { _name, _step, _lw, _rw, _tm, _ltl, _rtl, _lm, _dist, _th })
+                tb.TextChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
+            _ticks.SelectedIndexChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
+            _dec.SelectedIndexChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
+            _just.SelectedIndexChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
+            _tstyle.SelectedIndexChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
+            _tstyle.TextChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
+            _tpl.SelectedPathChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
+        }
+
+        public void LoadTextStyles(IEnumerable<TextStyleOption> options)
+        {
+            _styleOptions = (options ?? new[] { new TextStyleOption { SourceKind = ResourceSourceKind.CurrentDgn, StyleName = "标注" } }).ToList();
+            var dupNames = new HashSet<string>(
+                _styleOptions.GroupBy(o => o.StyleName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key),
+                StringComparer.OrdinalIgnoreCase);
+            _displayToStoredStyle.Clear();
+            _tstyle.Items.Clear();
+            foreach (var o in _styleOptions)
+            {
+                string disp = o.DisplayLabel(dupNames.Contains(o.StyleName));
+                _displayToStoredStyle[disp] = o.StoredKey;
+                _tstyle.Items.Add(disp);
+            }
+        }
+
+        static ComboBox SideCombo()
+        {
+            var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+            c.Items.AddRange(new object[] { "无", "左侧", "右侧", "两侧" });
+            return c;
+        }
+
+        public static string JustText(TextJust j) => new[] { "左上", "左中", "左下", "中上", "中中", "中下", "右上", "右中", "右下" }[(int)j];
+
+        void AddRow(string label, Control c)
+        {
+            int row = RowCount++;
+            RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 8, 4) };
+            c.Dock = DockStyle.Fill;
+            c.Margin = new Padding(0, 2, 0, 2);
+            Controls.Add(lbl, 0, row);
+            Controls.Add(c, 1, row);
+        }
+
+        public string NameText => _name.Text.Trim();
+
+        public void Bind(RulerDefinition d, bool nameEditable, string overrideName = null)
+        {
+            if (d == null) { Clear(); return; }
+            _binding = true;
+            _parseInvalid = false;
+            Enabled = true;
+            Current = d;
+            _name.Text = overrideName ?? d.Name ?? "";
+            _name.Enabled = nameEditable;
+            _step.Text = d.ElevationStep.ToString("0.##", CultureInfo.InvariantCulture);
+            _lw.Text = d.LeftWidth.ToString("0.###", CultureInfo.InvariantCulture);
+            _rw.Text = d.RightWidth.ToString("0.###", CultureInfo.InvariantCulture);
+            _tpl.SelectedPath = d.ElementTemplate ?? "";
+            _ticks.SelectedIndex = (int)d.Ticks;
+            _tm.Text = d.TickMultiple.ToString(CultureInfo.InvariantCulture);
+            _ltl.Text = d.LeftTickLength.ToString("0.###", CultureInfo.InvariantCulture);
+            _rtl.Text = d.RightTickLength.ToString("0.###", CultureInfo.InvariantCulture);
+            _labels.SelectedIndex = (int)d.Labels;
+            _lm.Text = d.LabelMultiple.ToString(CultureInfo.InvariantCulture);
+            _dist.Text = d.LabelDistance.ToString("0.###", CultureInfo.InvariantCulture);
+            _dec.SelectedIndex = Math.Max(0, Math.Min(3, d.Decimals));
+
+            var matchDisp = _displayToStoredStyle.FirstOrDefault(kv => string.Equals(kv.Value, d.TextStyle ?? "", StringComparison.OrdinalIgnoreCase)).Key;
+            _tstyle.Text = matchDisp ?? (d.TextStyle ?? "");
+            _th.Text = d.TextHeightMm.ToString("0.#", CultureInfo.InvariantCulture);
+            _just.SelectedIndex = (int)d.Justification;
+            _binding = false;
+            ApplyGreyRules();
+        }
+
+        public void Clear()
+        {
+            _binding = true;
+            Current = null;
+            _name.Text = "";
+            _binding = false;
+            Enabled = false;
+        }
+
+        void PullAndNotify()
+        {
+            var d = Current;
+            if (d == null) return;
+            bool bad = false;
+
+            d.ElevationStep = ParseDouble(_step.Text, -1, ref bad);
+            d.LeftWidth = ParseDouble(_lw.Text, -1, ref bad);
+            d.RightWidth = ParseDouble(_rw.Text, -1, ref bad);
+            d.ElementTemplate = _tpl.SelectedPath ?? "";
+            d.Ticks = (SideOption)Math.Max(0, _ticks.SelectedIndex);
+            if (_tm.Enabled) d.TickMultiple = ParsePositiveInt(_tm.Text, ref bad);
+            if (_ltl.Enabled) d.LeftTickLength = ParseDouble(_ltl.Text, -1, ref bad);
+            if (_rtl.Enabled) d.RightTickLength = ParseDouble(_rtl.Text, -1, ref bad);
+
+            d.Labels = (SideOption)Math.Max(0, _labels.SelectedIndex);
+            if (_lm.Enabled) d.LabelMultiple = ParsePositiveInt(_lm.Text, ref bad);
+            if (_dist.Enabled) d.LabelDistance = ParseDouble(_dist.Text, -1, ref bad);
+            if (_dec.Enabled && _dec.SelectedIndex >= 0) d.Decimals = _dec.SelectedIndex;
+            if (_tstyle.Enabled)
+                d.TextStyle = _displayToStoredStyle.TryGetValue(_tstyle.Text, out var stored) ? stored : _tstyle.Text.Trim();
+            if (_th.Enabled) d.TextHeightMm = ParseDouble(_th.Text, -1, ref bad);
+            if (_just.Enabled && _just.SelectedIndex >= 0) d.Justification = (TextJust)_just.SelectedIndex;
+
+            _parseInvalid = bad;
+            ApplyGreyRules();
+            Changed?.Invoke();
+        }
+
+        static double ParseDouble(string s, double invalidSentinel, ref bool bad)
+        {
+            if (double.TryParse((s ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && !double.IsNaN(v) && !double.IsInfinity(v))
+                return v;
+            bad = true;
+            return invalidSentinel;
+        }
+
+        static int ParsePositiveInt(string s, ref bool bad)
+        {
+            if (int.TryParse((s ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && v >= 1)
+                return v;
+            bad = true;
+            return 0;
+        }
+
+        /// <summary>T1-10：刻度线与标注灰显联动，灰显时保留原参数值。</summary>
+        void ApplyGreyRules()
+        {
+            var t = (SideOption)Math.Max(0, _ticks.SelectedIndex);
+            var l = (SideOption)Math.Max(0, _labels.SelectedIndex);
+            _tm.Enabled = t != SideOption.None;
+            _ltl.Enabled = t == SideOption.Left || t == SideOption.Both;
+            _rtl.Enabled = t == SideOption.Right || t == SideOption.Both;
+            foreach (var c in new Control[] { _lm, _dist, _dec, _tstyle, _th, _just })
+                c.Enabled = l != SideOption.None;
+        }
+    }
+
+    /// <summary>
+    /// 样式预览框（T1-05 / T1-05-B / T4-CP-08）：
+    /// - 管理器正常模式 K = 1；Tool 4 构造参数调整对话框使用当前实例 K；
+    /// - 整体外包范围（含外轮廓、块/线、刻度线、文字）在框内水平竖向居中、等比缩放；
+    /// - 参数非法时立即清除预览，不保留旧图；极端参数启用渲染节流保护（TECH-21）。
+    /// </summary>
+    public sealed class PreviewBox : Panel
+    {
+        RulerDefinition _d;
+        double _k = 1.0;
+        public bool HasValidPreview => _d != null;
+        public double PreviewK => _k;
+
+        public PreviewBox()
+        {
+            DoubleBuffered = true;
+            BorderStyle = BorderStyle.FixedSingle;
+            BackColor = Color.White;
+            Resize += (s, e) => Invalidate();
+        }
+
+        public void Show(RulerDefinition d, double k = 1.0, bool hasParseError = false)
+        {
+            _k = k > 0 ? k : 1.0;
+            if (d == null || hasParseError)
+            {
+                _d = null;
+                Invalidate();
+                return;
+            }
+            var check = d.Clone();
+            if (string.IsNullOrEmpty(check.Name)) check.Name = "preview";
+            _d = DefinitionValidator.Validate(check).Count == 0 ? check : null;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (_d == null || Width <= 20 || Height <= 20) return;
+
+            double len = Math.Max(0.2, _d.ElevationStep * 4.0 * _k);
+            var members = RulerGeometry.Build(_d, new RulerPlacement { CMin = 0, CMax = len, C0 = 0, E0 = 0, K = _k });
+            double th = _d.TextHeightMm / 1000.0;
+            double vMin = -_d.LeftWidth - (_d.Ticks == SideOption.Left || _d.Ticks == SideOption.Both ? _d.LeftTickLength : 0)
+                        - (_d.Labels == SideOption.Left || _d.Labels == SideOption.Both ? _d.LabelDistance + th * 3.0 : 0);
+            double vMax = _d.RightWidth + (_d.Ticks == SideOption.Right || _d.Ticks == SideOption.Both ? _d.RightTickLength : 0)
+                        + (_d.Labels == SideOption.Right || _d.Labels == SideOption.Both ? _d.LabelDistance + th * 3.0 : 0);
+            if (vMax - vMin < 1e-6) { vMin = -0.05; vMax = 0.05; }
+
+            double w = vMax - vMin, h = len;
+            float pad = 10f;
+            double s = Math.Min((Width - 2 * pad) / w, (Height - 2 * pad) / h);
+            if (s <= 0 || double.IsInfinity(s) || double.IsNaN(s)) return;
+            float ox = (float)((Width - w * s) / 2.0 - vMin * s);
+            float oy = (float)((Height - h * s) / 2.0 + h * s);
+
+            PointF Pt(double c, double v) => new PointF(ox + (float)(v * s), oy - (float)(c * s));
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float fontPx = Math.Max(6f, Math.Min(28f, (float)(th * s)));
+            using (var pen = new Pen(Color.FromArgb(31, 58, 86), 1.2f))
+            using (var fillBrush = new SolidBrush(Color.FromArgb(93, 155, 209)))
+            using (var textBrush = new SolidBrush(Color.FromArgb(20, 20, 20)))
+            using (var font = new Font(Font.FontFamily, fontPx, GraphicsUnit.Pixel))
+            {
+                int drawn = 0;
+                foreach (var m in members)
+                {
+                    if (++drawn > 2500) break; // TECH-21 极端参数绘制保护
+                    switch (m.Role)
+                    {
+                        case MemberRole.LeftLabel:
+                        case MemberRole.RightLabel:
+                            var p = Pt(m.C0, m.V0);
+                            var sz = g.MeasureString(m.Text, font);
+                            float tx = m.Just == TextJust.RightTop || m.Just == TextJust.RightMiddle || m.Just == TextJust.RightBottom ? p.X - sz.Width
+                                     : m.Just == TextJust.CenterTop || m.Just == TextJust.CenterMiddle || m.Just == TextJust.CenterBottom ? p.X - sz.Width / 2f
+                                     : p.X;
+                            float ty = m.Just == TextJust.LeftBottom || m.Just == TextJust.CenterBottom || m.Just == TextJust.RightBottom ? p.Y - sz.Height
+                                     : m.Just == TextJust.LeftMiddle || m.Just == TextJust.CenterMiddle || m.Just == TextJust.RightMiddle ? p.Y - sz.Height / 2f
+                                     : p.Y;
+                            g.DrawString(m.Text, font, textBrush, tx, ty);
+                            break;
+                        case MemberRole.LeftTick:
+                        case MemberRole.RightTick:
+                            g.DrawLine(pen, Pt(m.C0, m.V0), Pt(m.C0, m.V1));
+                            break;
+                        case MemberRole.Center:
+                        case MemberRole.LeftLine:
+                        case MemberRole.RightLine:
+                        case MemberRole.MidLine:
+                            g.DrawLine(pen, Pt(m.C0, m.V0), Pt(m.C1, m.V1));
+                            break;
+                        default:
+                            var p0 = Pt(m.C1, m.V0);
+                            var p1 = Pt(m.C0, m.V1);
+                            var rect = RectangleF.FromLTRB(Math.Min(p0.X, p1.X), Math.Min(p0.Y, p1.Y), Math.Max(p0.X, p1.X), Math.Max(p0.Y, p1.Y));
+                            if (m.Filled) g.FillRectangle(fillBrush, rect);
+                            g.DrawRectangle(pen, rect.X, rect.Y, Math.Max(0.5f, rect.Width), Math.Max(0.5f, rect.Height));
+                            break;
+                    }
+                }
+            }
+        }
+    }
+}

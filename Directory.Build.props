@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <WarningLevel>4</WarningLevel>
+    <Version>1.4.0</Version>
+    <Company>ElevationRuler</Company>
+    <Product>高程标尺模块 V1.4</Product>
+  </PropertyGroup>
+</Project>

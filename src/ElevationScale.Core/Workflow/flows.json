@@ -1,0 +1,860 @@
+{
+ "_doc": "工具阶段状态机（PRD V1.4）。事件：left / left_blank / left_text / right / esc / dialog_ok / dialog_cancel / model_switch / executed。条件为宿主提供的布尔量；规则按顺序匹配第一条 if 成立者。to=EXIT 退出工具；do=宿主动作；status=状态栏文案。Esc 统一按 T2-UI-03：执行中中断回滚后退出，否则退出（输入框未提交值由宿主先行处理）。",
+ "tool2": {
+  "initial": "SEL",
+  "stages": {
+   "SEL": {
+    "prompt": "V-10a",
+    "on": {
+     "left": [
+      {
+       "do": "toggle_or_box"
+      }
+     ],
+     "right": [
+      {
+       "if": "has_lines & single_axis",
+       "to": "S4",
+       "do": "lock_axis"
+      },
+      {
+       "if": "has_lines",
+       "to": "AXIS"
+      },
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "AXIS": {
+    "prompt": "V-11",
+    "on": {
+     "left": [
+      {
+       "to": "S4",
+       "do": "lock_axis"
+      }
+     ],
+     "right": [
+      {
+       "to": "SEL"
+      }
+     ]
+    }
+   },
+   "S4": {
+    "prompt": "V-12",
+    "on": {
+     "left_text": [
+      {
+       "do": "pick_elevation"
+      }
+     ],
+     "left": [
+      {
+       "status": "V-41"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "preview_ok",
+       "to": "S5"
+      }
+     ],
+     "right": [
+      {
+       "to": "SEL",
+       "do": "keep_candidates"
+      }
+     ]
+    }
+   },
+   "S5": {
+    "prompt": "V-13",
+    "on": {
+     "left": [
+      {
+       "to": "SEL",
+       "do": "execute_clear"
+      }
+     ],
+     "right": [
+      {
+       "to": "S4"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool3": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "V-150",
+    "on": {
+     "left_text": [
+      {
+       "do": "pick_elevation"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "definition_selected",
+       "to": "S2"
+      },
+      {
+       "status": "V-155"
+      }
+     ],
+     "right": [
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "V-151",
+    "on": {
+     "left": [
+      {
+       "to": "S3",
+       "do": "place_first"
+      }
+     ],
+     "left_blank": [
+      {
+       "to": "S3",
+       "do": "place_first"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   },
+   "S3": {
+    "prompt": "V-152",
+    "on": {
+     "left": [
+      {
+       "if": "length_ok",
+       "to": "S2",
+       "do": "create"
+      },
+      {
+       "status": "V-154"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "length_ok",
+       "to": "S2",
+       "do": "create"
+      },
+      {
+       "status": "V-154"
+      }
+     ],
+     "right": [
+      {
+       "to": "S2"
+      }
+     ],
+     "model_switch": [
+      {
+       "to": "S2",
+       "do": "cancel_first"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool4_se": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "V-70",
+    "on": {
+     "left": [
+      {
+       "if": "editable",
+       "do": "add_selection"
+      },
+      {
+       "status": "V-73"
+      }
+     ],
+     "right": [
+      {
+       "if": "has_selection",
+       "to": "S2"
+      },
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "V-71",
+    "on": {
+     "left": [
+      {
+       "if": "hit_movable_end",
+       "to": "S3",
+       "do": "set_moving_end"
+      },
+      {
+       "status": "V-74"
+      }
+     ],
+     "left_blank": [
+      {
+       "status": "V-74"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   },
+   "S3": {
+    "prompt": "V-72",
+    "on": {
+     "left": [
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "left_blank": [
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "right": [
+      {
+       "to": "S2"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool4_se_batch": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "V-70",
+    "on": {
+     "left": [
+      {
+       "if": "editable",
+       "do": "add_example"
+      },
+      {
+       "status": "V-73"
+      }
+     ],
+     "right": [
+      {
+       "if": "has_selection",
+       "to": "S2"
+      },
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "V-77",
+    "on": {
+     "left": [
+      {
+       "if": "!value_ready",
+       "status": "V-75"
+      },
+      {
+       "if": "exec_set_empty",
+       "status": "V-165"
+      },
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "!value_ready",
+       "status": "V-75"
+      },
+      {
+       "if": "exec_set_empty",
+       "status": "V-165"
+      },
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool4_br": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "V-86",
+    "on": {
+     "left": [
+      {
+       "if": "editable",
+       "to": "S2",
+       "do": "pick_ruler"
+      },
+      {
+       "status": "V-73"
+      }
+     ],
+     "right": [
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "V-80",
+    "on": {
+     "left": [
+      {
+       "if": "in_range",
+       "to": "S3",
+       "do": "set_p1"
+      },
+      {
+       "status": "V-84"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "in_range",
+       "to": "S3",
+       "do": "set_p1"
+      },
+      {
+       "status": "V-84"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   },
+   "S3": {
+    "prompt": "V-81",
+    "on": {
+     "left": [
+      {
+       "if": "!in_range",
+       "status": "V-84"
+      },
+      {
+       "if": "segments_ok",
+       "to": "S4",
+       "do": "set_p2"
+      },
+      {
+       "status": "V-85"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "!in_range",
+       "status": "V-84"
+      },
+      {
+       "if": "segments_ok",
+       "to": "S4",
+       "do": "set_p2"
+      },
+      {
+       "status": "V-85"
+      }
+     ],
+     "right": [
+      {
+       "to": "S2"
+      }
+     ]
+    }
+   },
+   "S4": {
+    "prompt": "V-82",
+    "on": {
+     "left": [
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "left_blank": [
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "right": [
+      {
+       "to": "S3"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool4_np": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "V-86",
+    "on": {
+     "left": [
+      {
+       "if": "editable",
+       "to": "S2",
+       "do": "pick_ruler_highlight_centerline"
+      },
+      {
+       "status": "V-73"
+      }
+     ],
+     "right": [
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "V-181",
+    "on": {
+     "left_text": [
+      {
+       "do": "pick_elevation"
+      }
+     ],
+     "left": [
+      {
+       "status": "V-41"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "unchanged",
+       "to": "S1",
+       "status": "V-183"
+      },
+      {
+       "to": "S1",
+       "do": "execute_clear",
+       "status": "V-182"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool4_cp": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "V-86",
+    "on": {
+     "left": [
+      {
+       "if": "editable",
+       "to": "S2",
+       "do": "pick_ruler"
+      },
+      {
+       "status": "V-73"
+      }
+     ],
+     "right": [
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "V-100",
+    "on": {
+     "left": [
+      {
+       "if": "!to_library | name_ok",
+       "to": "S3",
+       "do": "open_manager_dialog"
+      },
+      {
+       "if": "name_exists",
+       "status": "V-101"
+      },
+      {
+       "status": "V-102"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "!to_library | name_ok",
+       "to": "S3",
+       "do": "open_manager_dialog"
+      },
+      {
+       "if": "name_exists",
+       "status": "V-101"
+      },
+      {
+       "status": "V-102"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   },
+   "S3": {
+    "prompt": "V-100",
+    "on": {
+     "dialog_ok": [
+      {
+       "if": "params_ok",
+       "to": "S1",
+       "do": "execute_clear"
+      },
+      {
+       "status": "T1-PAR"
+      }
+     ],
+     "dialog_cancel": [
+      {
+       "to": "S1",
+       "do": "clear"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool4_od": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "V-70",
+    "on": {
+     "left": [
+      {
+       "if": "editable",
+       "do": "add_selection"
+      },
+      {
+       "status": "V-73"
+      }
+     ],
+     "right": [
+      {
+       "if": "has_selection",
+       "to": "S2"
+      },
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "V-161",
+    "on": {
+     "left": [
+      {
+       "if": "exec_set_empty",
+       "status": "V-165"
+      },
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "exec_set_empty",
+       "status": "V-165"
+      },
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "scope_select": {
+  "_doc": "Tool 4 入库 / Tool 5 / Tool 6 / Tool 8 的“选择集”与“选择集对应的标尺样式”范围；needs_dialog = Tool 6/8",
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "SCOPE_S1",
+    "on": {
+     "left": [
+      {
+       "if": "eligible",
+       "do": "add_selection"
+      },
+      {
+       "status": "V-73"
+      }
+     ],
+     "right": [
+      {
+       "if": "!has_selection",
+       "to": "EXIT"
+      },
+      {
+       "if": "exec_set_empty",
+       "status": "EMPTY"
+      },
+      {
+       "if": "needs_dialog",
+       "to": "DLG",
+       "do": "open_confirm"
+      },
+      {
+       "to": "S2"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "SCOPE_S2",
+    "on": {
+     "left": [
+      {
+       "if": "missing_target",
+       "status": "V-121"
+      },
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "missing_target",
+       "status": "V-121"
+      },
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1"
+      }
+     ]
+    }
+   },
+   "DLG": {
+    "prompt": "SCOPE_DLG",
+    "on": {
+     "dialog_ok": [
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "dialog_cancel": [
+      {
+       "to": "EXIT",
+       "do": "clear"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "scope_all": {
+  "_doc": "FLOW-ALL-01～10",
+  "initial": "RANGE",
+  "stages": {
+   "RANGE": {
+    "prompt": "SCOPE_ALL",
+    "on": {
+     "left": [
+      {
+       "if": "exec_set_empty & !incomplete_only",
+       "status": "EMPTY"
+      },
+      {
+       "if": "needs_dialog",
+       "to": "DLG",
+       "do": "open_confirm"
+      },
+      {
+       "to": "RANGE",
+       "do": "execute_recount"
+      }
+     ],
+     "left_blank": [
+      {
+       "if": "exec_set_empty & !incomplete_only",
+       "status": "EMPTY"
+      },
+      {
+       "if": "needs_dialog",
+       "to": "DLG",
+       "do": "open_confirm"
+      },
+      {
+       "to": "RANGE",
+       "do": "execute_recount"
+      }
+     ],
+     "right": [
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "DLG": {
+    "prompt": "SCOPE_DLG",
+    "on": {
+     "dialog_ok": [
+      {
+       "to": "RANGE",
+       "do": "execute_recount"
+      }
+     ],
+     "dialog_cancel": [
+      {
+       "to": "EXIT",
+       "do": "clear"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "tool7": {
+  "initial": "S1",
+  "stages": {
+   "S1": {
+    "prompt": "T7-LOCATE",
+    "on": {
+     "left": [
+      {
+       "do": "add_selection"
+      }
+     ],
+     "right": [
+      {
+       "if": "has_selection",
+       "to": "S2"
+      },
+      {
+       "to": "EXIT"
+      }
+     ]
+    }
+   },
+   "S2": {
+    "prompt": "T7-PREVIEW",
+    "on": {
+     "left": [
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "left_blank": [
+      {
+       "to": "S1",
+       "do": "execute_clear"
+      }
+     ],
+     "right": [
+      {
+       "to": "S1",
+       "do": "keep_selection"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "scope_prompts": {
+  "_doc": "scope_select / scope_all 中符号提示的工具映射",
+  "tool4_in": {
+   "SCOPE_S1": "V-90",
+   "SCOPE_S2": "V-91",
+   "SCOPE_ALL": "V-92-ALL",
+   "EMPTY": "V-108"
+  },
+  "tool5_sync": {
+   "SCOPE_S1": "V-110",
+   "SCOPE_S2": "V-112",
+   "SCOPE_ALL": "V-113-ALL",
+   "EMPTY": "V-127"
+  },
+  "tool5_replace": {
+   "SCOPE_S1": "V-111a",
+   "SCOPE_S2": "V-116",
+   "EMPTY": "V-128"
+  },
+  "tool6": {
+   "SCOPE_S1": "V-130",
+   "SCOPE_DLG": "V-131",
+   "SCOPE_ALL": "V-137",
+   "EMPTY": "V-134"
+  },
+  "tool8": {
+   "SCOPE_S1": "V-140",
+   "SCOPE_DLG": "V-141",
+   "SCOPE_ALL": "V-146",
+   "EMPTY": "V-144"
+  }
+ }
+}

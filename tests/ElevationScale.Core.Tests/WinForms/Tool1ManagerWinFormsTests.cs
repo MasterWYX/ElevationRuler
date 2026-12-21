@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using ElevationScale.Core;
+using ElevationScale.Core.Library;
+using ElevationScale.UI;
+using Xunit;
+
+public class Tool1ManagerWinFormsTests
+{
+    sealed class MemFs : ILibraryFileAccess
+    {
+        public string Text;
+        public bool Writable = true;
+        public bool IsDirectory(string p) => false;
+        public bool Exists(string p) => true;
+        public bool IsWritable(string p) => Writable;
+        public string ReadAllText(string p) => Text;
+        public void WriteAllTextAtomic(string p, string t) => Text = t;
+    }
+
+    static DefinitionLibrary SampleLib(bool writable = true)
+    {
+        var defs = new[]
+        {
+            new RulerDefinition { DefinitionId = "10000000-0000-0000-0000-000000000001", StyleNo = 1, Name = "1m" },
+            new RulerDefinition { DefinitionId = "10000000-0000-0000-0000-000000000002", StyleNo = 1, Name = "0.5m", ElevationStep = 0.5 },
+            new RulerDefinition { DefinitionId = "10000000-0000-0000-0000-000000000003", StyleNo = 2, Name = "2m", ElevationStep = 2.0 },
+        };
+        return DefinitionLibrary.Open("C:\\cfg\\lib.xml", new MemFs { Text = DefinitionLibrary.BuildDocument(defs).ToString(), Writable = writable });
+    }
+
+    [Fact]
+    public void TC_T1_05_10_11_12_15_Search_ShiftMultiSelect_LinkageGrey_ZeroWidthClearsPreview()
+    {
+        var statuses = new List<string>();
+        using (var form = new ManagerForm(
+            SampleLib(),
+            dgnKey: "D:\\test1.dgn",
+            templateCatalogLoader: () => new List<string> { @"Road\Cut\Main", @"Road\Fill\Main" },
+            textStyles: new[]
+            {
+                new TextStyleOption { SourceKind = ResourceSourceKind.CurrentDgn, StyleName = "标注" },
+                new TextStyleOption { SourceKind = ResourceSourceKind.DgnLib, SourceName = "CN.dgnlib", StyleName = "标注" },
+            },
+            statusSink: statuses.Add))
+        {
+            form.CreateControl();
+
+            // T1-08：同名文字样式自动附带来源区分
+            Assert.Contains("标注（当前 DGN）", form.Parameters.TextStyleCombo.Items.Cast<string>());
+            Assert.Contains("标注（CN.dgnlib）", form.Parameters.TextStyleCombo.Items.Cast<string>());
+
+            // T1-13：标注位置切换右侧 → 左中，切换左侧 → 右中
+            form.Parameters.LabelsCombo.SelectedIndex = (int)SideOption.Right;
+            Assert.Equal((int)TextJust.LeftMiddle, form.Parameters.JustificationCombo.SelectedIndex);
+            form.Parameters.LabelsCombo.SelectedIndex = (int)SideOption.Left;
+            Assert.Equal((int)TextJust.RightMiddle, form.Parameters.JustificationCombo.SelectedIndex);
+
+            // T1-10：添加刻度线设为“无”时灰显并保留原值，恢复后还原
+            form.Parameters.LeftTickLenBox.Text = "0.025";
+            form.Parameters.TicksCombo.SelectedIndex = (int)SideOption.None;
+            Assert.False(form.Parameters.TickMultipleBox.Enabled);
+            Assert.False(form.Parameters.LeftTickLenBox.Enabled);
+            Assert.Equal(0.025, form.Parameters.Current.LeftTickLength, 6);
+
+            // T1-11 / V-160：样式02 双侧宽度均为 0 时提示 V-160 且清除预览
+            form.StructureTree.SelectedNode = form.StructureTree.Nodes.Find("cat2", true).Single();
+            Assert.True(form.Preview.HasValidPreview);
+            form.Parameters.LeftWidthBox.Text = "0";
+            form.Parameters.RightWidthBox.Text = "0";
+            Assert.False(form.Preview.HasValidPreview);
+            Assert.Contains(Messages.Format("V-160"), statuses);
+
+            // T1-05-D：搜索无匹配时一级节点始终显示，树区显示“无匹配的高程标尺”，清空恢复
+            form.SearchBox.Text = "不存在的名称";
+            Assert.True(form.HasNoSearchMatch);
+            Assert.Equal("高程标尺样式", form.StructureTree.Nodes[0].Text);
+            Assert.Equal("无匹配的高程标尺", form.StructureTree.Nodes[0].Nodes[0].Text);
+            form.SearchBox.Text = "";
+            Assert.False(form.HasNoSearchMatch);
+            Assert.Equal(5, form.StructureTree.Nodes[0].Nodes.Count);
+
+            // T1-02-C：Shift 连选 3 个三级节点 → 右键菜单仅“删除”，参数/预览/导出不可用
+            form.SelectWithModifiers("10000000-0000-0000-0000-000000000002", Keys.None); // 样式01 首项 0.5m
+            form.SelectWithModifiers("10000000-0000-0000-0000-000000000003", Keys.Shift); // 连选至样式02 2m
+            Assert.Equal(3, form.MultiSelectedIds.Count);
+            Assert.False(form.Parameters.Enabled);
+            Assert.False(form.ExportButton.Enabled);
+            var menu = form.BuildContextMenu(form.StructureTree.SelectedNode);
+            Assert.Single(menu.Items);
+            Assert.Equal("删除", menu.Items[0].Text);
+
+            int confirmedCount = 0;
+            form.ConfirmDeletePrompt = cnt => { confirmedCount = cnt; return true; };
+            Assert.True(form.DeleteSelected());
+            Assert.Equal(3, confirmedCount);
+            Assert.Empty(form.Model.Working);
+        }
+    }
+
+    [Fact]
+    public void TC_IE_05_And_T4_CP_08_ImportFromDgnAndConstructAdjustUsesInstanceK()
+    {
+        var messages = new List<string>();
+        var dgnSnaps = new List<RulerDefinition>
+        {
+            new RulerDefinition { DefinitionId = "50000000-0000-0000-0000-000000000005", StyleNo = 3, Name = "DGN提取样式", ElevationStep = 1.5 }
+        };
+        using (var form = new ManagerForm(SampleLib(), dgnSnapshotProvider: () => dgnSnaps, messageSink: messages.Add))
+        {
+            form.CreateControl();
+            Assert.True(form.ImportFromDgnSnapshots());
+            Assert.Contains(form.Model.In(3), d => d.Name == "DGN提取样式");
+            Assert.Contains(messages, m => m.Contains("[样式03]"));
+        }
+
+        // T4-CP-08：构造参数调整模式下树灰显、名称灰显、预览使用当前实例 K
+        var snap = new RulerDefinition { StyleNo = 1, Name = "1m" };
+        using (var cpDlg = new ManagerForm(SampleLib(), ManagerForm.Mode.ConstructAdjust, adjust: snap, adjustName: "1m_A0", adjustInstanceK: 2.5))
+        {
+            cpDlg.CreateControl();
+            Assert.False(cpDlg.StructureTree.Enabled);
+            Assert.False(cpDlg.Parameters.NameBox.Enabled);
+            Assert.Equal("1m_A0", cpDlg.Parameters.NameText);
+            Assert.Equal(2.5, cpDlg.Preview.PreviewK);
+        }
+
+        // T1-16：视图操作放行而 Fit View / Model 切换拦截
+        Assert.True(ManagerViewGuard.IsAllowedHostCommand("VIEW PAN"));
+        Assert.True(ManagerViewGuard.IsAllowedHostCommand("ZOOM IN"));
+        Assert.True(ManagerViewGuard.IsAllowedHostCommand("ROTATE VIEW"));
+        Assert.False(ManagerViewGuard.IsAllowedHostCommand("FIT VIEW"));
+        Assert.False(ManagerViewGuard.IsAllowedHostCommand("MODEL ACTIVE Default"));
+    }
+}

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>ElevationScale.Core</RootNamespace>
+    <AssemblyName>ElevationScale.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Workflow\flows.json" />
+  </ItemGroup>
+</Project>

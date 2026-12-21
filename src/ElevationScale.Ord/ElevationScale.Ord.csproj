@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Bentley 宿主插件，支持三套本机宿主分别编译：
+      -p:HostFlavor=ORD2026    OpenRoads Designer 2026
+      -p:HostFlavor=ORDCN2025  OpenRoads Designer 中国版 2025 (OpenRoadsUltimateChina)
+      -p:HostFlavor=MS2026     MicroStation 2026
+    也可通过 -p:HostDir="..." 或环境变量 ORD_SDK_DIR 覆盖宿主安装目录。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>ElevationScale.Ord</RootNamespace>
+    <AssemblyName>ElevationScale.Ord</AssemblyName>
+    <HostFlavor Condition="'$(HostFlavor)' == ''">ORD2026</HostFlavor>
+    <HostDir Condition="'$(HostDir)' == '' And '$(ORD_SDK_DIR)' != ''">$(ORD_SDK_DIR)</HostDir>
+    <HostDir Condition="'$(HostDir)' == '' And '$(HostFlavor)' == 'ORD2026'">D:\Program Files\Bentley\OpenRoads Designer 2026.00\OpenRoadsDesigner</HostDir>
+    <HostDir Condition="'$(HostDir)' == '' And '$(HostFlavor)' == 'ORDCN2025'">D:\Program Files\Bentley\OpenRoadsUltimateChina 2025.00\OpenRoadsUltimateChina</HostDir>
+    <HostDir Condition="'$(HostDir)' == '' And '$(HostFlavor)' == 'MS2026'">C:\Program Files\Bentley\MicroStation 2026\MicroStation</HostDir>
+    <DefineConstants>$(DefineConstants);HOST_$(HostFlavor)</DefineConstants>
+    <OutputPath>bin\$(HostFlavor)\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ElevationScale.Core\ElevationScale.Core.csproj" />
+    <ProjectReference Include="..\ElevationScale.UI\ElevationScale.UI.csproj" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="ustation"><HintPath>$(HostDir)\ustation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.DgnPlatformNET"><HintPath>$(HostDir)\Bentley.DgnPlatformNET.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.DgnDisplayNet"><HintPath>$(HostDir)\Bentley.DgnDisplayNet.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.GeometryNET"><HintPath>$(HostDir)\Bentley.GeometryNET.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.GeometryNET.Structs"><HintPath>$(HostDir)\Bentley.GeometryNET.Structs.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.GeometryNET.Common"><HintPath>$(HostDir)\Bentley.GeometryNET.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.General.1.0"><HintPath>$(HostDir)\Assemblies\ECFramework\Bentley.General.1.0.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.ECObjects3"><HintPath>$(HostDir)\Assemblies\ECFramework\Bentley.ECObjects3.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.Platform"><HintPath>$(HostDir)\Assemblies\ECFramework\Bentley.Platform.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.MicroStation.Interfaces.1.0"><HintPath>$(HostDir)\Assemblies\Bentley.MicroStation.Interfaces.1.0.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.MicroStation"><HintPath>$(HostDir)\Assemblies\Bentley.MicroStation.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(HostFlavor)' == 'ORD2026' Or '$(HostFlavor)' == 'ORDCN2025'">
+    <Reference Include="Bentley.CifNET.SDK.4.0"><HintPath>$(HostDir)\Cif\Bentley.CifNET.SDK.4.0.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.CifNET.GeometryModel.SDK.4.0"><HintPath>$(HostDir)\Cif\Bentley.CifNET.GeometryModel.SDK.4.0.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="commands.xml" LogicalName="CommandTable.xml" />
+  </ItemGroup>
+</Project>

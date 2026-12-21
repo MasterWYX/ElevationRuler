@@ -1,0 +1,271 @@
+Build started 12/21/2026 7:25:35 PM.
+     1>Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" on node 1 (Restore target(s)).
+     1>_GetAllRestoreProjectPathItems:
+         Determining projects to restore...
+       Restore:
+         X.509 certificate chain validation will use the default trust store selected by .NET for code signing.
+         X.509 certificate chain validation will use the default trust store selected by .NET for timestamping.
+         Assets file has not changed. Skipping assets file writing. Path: D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\obj\project.assets.json
+         Assets file has not changed. Skipping assets file writing. Path: D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\obj\project.assets.json
+         Assets file has not changed. Skipping assets file writing. Path: D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\obj\project.assets.json
+         Restored D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj (in 37 ms).
+         Restored D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\ElevationScale.Core.csproj (in 37 ms).
+         Restored D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\ElevationScale.UI.csproj (in 37 ms).
+         
+         NuGet Config files used:
+             C:\Users\WYX\AppData\Roaming\NuGet\NuGet.Config
+         
+         Feeds used:
+             https://api.nuget.org/v3/index.json
+         All projects are up-to-date for restore.
+     1>Done Building Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (Restore target(s)).
+  1:15>Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" on node 2 (VSTest target(s)).
+     1>BuildProject:
+         Build started, please wait...
+  1:15>Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (1:15) is building "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (1:17) on node 1 (Build target(s)).
+  1:17>Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (1:17) is building "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\ElevationScale.Core.csproj" (2:8) on node 3 (default targets).
+     2>GenerateTargetFrameworkMonikerAttribute:
+       Skipping target "GenerateTargetFrameworkMonikerAttribute" because all output files are up-to-date with respect to the input files.
+       CoreGenerateAssemblyInfo:
+       Skipping target "CoreGenerateAssemblyInfo" because all output files are up-to-date with respect to the input files.
+       _GenerateSourceLinkFile:
+         Source Link is empty, file 'obj\Release\netstandard2.0\ElevationScale.Core.sourcelink.json' does not exist.
+       CoreCompile:
+       Skipping target "CoreCompile" because all output files are up-to-date with respect to the input files.
+       GenerateBuildDependencyFile:
+       Skipping target "GenerateBuildDependencyFile" because all output files are up-to-date with respect to the input files.
+       CopyFilesToOutputDirectory:
+         Copying file from "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\obj\Release\netstandard2.0\ElevationScale.Core.dll" to "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll".
+         ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+         Copying file from "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\obj\Release\netstandard2.0\ElevationScale.Core.pdb" to "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.pdb".
+     2>Done Building Project "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\ElevationScale.Core.csproj" (default targets).
+  1:17>Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (1:17) is building "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\ElevationScale.UI.csproj" (3:6) on node 1 (default targets).
+     3>GenerateTargetFrameworkMonikerAttribute:
+       Skipping target "GenerateTargetFrameworkMonikerAttribute" because all output files are up-to-date with respect to the input files.
+       CoreGenerateAssemblyInfo:
+       Skipping target "CoreGenerateAssemblyInfo" because all output files are up-to-date with respect to the input files.
+       _GenerateSourceLinkFile:
+         Source Link is empty, file 'obj\Release\net48\ElevationScale.UI.sourcelink.json' does not exist.
+       CoreCompile:
+       Skipping target "CoreCompile" because all output files are up-to-date with respect to the input files.
+       _CopyFilesMarkedCopyLocal:
+         Copying file from "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.pdb" to "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.Core.pdb".
+         Copying file from "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll" to "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.Core.dll".
+  1:15>Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (1:15) is building "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (1:16) on node 2 (Build target(s)).
+     1>GenerateTargetFrameworkMonikerAttribute:
+       Skipping target "GenerateTargetFrameworkMonikerAttribute" because all output files are up-to-date with respect to the input files.
+     3>_CopyFilesMarkedCopyLocal:
+         Touching "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\obj\Release\net48\Elevatio.54FFBDB8.Up2Date".
+       CopyFilesToOutputDirectory:
+         Copying file from "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\obj\Release\net48\ElevationScale.UI.dll" to "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll".
+         ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+         Copying file from "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\obj\Release\net48\ElevationScale.UI.pdb" to "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.pdb".
+     3>Done Building Project "D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\ElevationScale.UI.csproj" (default targets).
+     1>CoreGenerateAssemblyInfo:
+       Skipping target "CoreGenerateAssemblyInfo" because all output files are up-to-date with respect to the input files.
+       _GenerateSourceLinkFile:
+         Source Link is empty, file 'obj\Release\net8.0\ElevationScale.Core.Tests.sourcelink.json' does not exist.
+     1>GenerateTargetFrameworkMonikerAttribute:
+       Skipping target "GenerateTargetFrameworkMonikerAttribute" because all output files are up-to-date with respect to the input files.
+     1>CoreCompile:
+       Skipping target "CoreCompile" because all output files are up-to-date with respect to the input files.
+     1>CoreGenerateAssemblyInfo:
+       Skipping target "CoreGenerateAssemblyInfo" because all output files are up-to-date with respect to the input files.
+     1>_CopyOutOfDateSourceItemsToOutputDirectory:
+       Skipping target "_CopyOutOfDateSourceItemsToOutputDirectory" because all output files are up-to-date with respect to the input files.
+     1>_GenerateSourceLinkFile:
+         Source Link is empty, file 'obj\Release\net48\ElevationScale.Core.Tests.sourcelink.json' does not exist.
+       CoreCompile:
+       Skipping target "CoreCompile" because all output files are up-to-date with respect to the input files.
+       _CopyOutOfDateSourceItemsToOutputDirectory:
+       Skipping target "_CopyOutOfDateSourceItemsToOutputDirectory" because all output files are up-to-date with respect to the input files.
+       CopyFilesToOutputDirectory:
+         ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll
+     1>Done Building Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (Build target(s)).
+     1>GenerateBuildDependencyFile:
+       Skipping target "GenerateBuildDependencyFile" because all output files are up-to-date with respect to the input files.
+       GenerateBuildRuntimeConfigurationFiles:
+       Skipping target "GenerateBuildRuntimeConfigurationFiles" because all output files are up-to-date with respect to the input files.
+       CopyFilesToOutputDirectory:
+         ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll
+     1>Done Building Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (Build target(s)).
+     1>BuildProject:
+         Build completed.
+         
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.33)
+[xUnit.net 00:00:00.08]   Discovering: ElevationScale.Core.Tests
+[xUnit.net 00:00:00.15]   Discovered:  ElevationScale.Core.Tests
+[xUnit.net 00:00:00.15]   Starting:    ElevationScale.Core.Tests
+  Passed FormulaTests.F19_Round(v: 1.5, d: 0, s: "2") [5 ms]
+  Passed EditTests.F10 [5 ms]
+  Passed NamingTests.NoReuse [5 ms]
+  Passed AutoAxisTests.ZeroVector [5 ms]
+  Passed FormulaTests.F19_Round(v: -0.0001, d: 2, s: "0.00") [< 1 ms]
+  Passed FormulaTests.F19_Round(v: 1.2344999999999999, d: 3, s: "1.235") [< 1 ms]
+  Passed FormulaTests.F19_Round(v: -0.40000000000000002, d: 0, s: "0") [< 1 ms]
+  Passed FormulaTests.F19_Round(v: 2.5, d: 0, s: "3") [< 1 ms]
+  Passed EditTests.F12 [< 1 ms]
+  Passed TemplateTests.TPL01_DefaultEmpty [13 ms]
+  Passed NamingTests.Sequence(i: 100, s: "AB00") [5 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 5, z: 0, is3D: False, e: Y) [5 ms]
+  Passed NamingTests.Sequence(i: 67600, s: "AAA000") [< 1 ms]
+  Passed NamingTests.Sequence(i: 67599, s: "ZZ99") [< 1 ms]
+  Passed AutoAxisTests.Resolve(x: 5.0019999999999998, y: 5, z: 0, is3D: False, e: X) [< 1 ms]
+  Passed NamingTests.Sequence(i: 0, s: "AA00") [< 1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 5.0007999999999999, z: 0, is3D: False, e: Y) [< 1 ms]
+  Passed AutoAxisTests.Resolve(x: 0, y: 5, z: 5, is3D: True, e: Z) [< 1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 3, z: 0, is3D: False, e: X) [< 1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 5, z: 5, is3D: True, e: Y) [< 1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 0, z: 5, is3D: True, e: Z) [< 1 ms]
+  Passed NamingTests.Derive [< 1 ms]
+  Passed Tool1ManagerTests.TC_T1_06_SecondarySuggestedNames_IncrementWithoutStacking [21 ms]
+  Passed NamingTests.Capacity [4 ms]
+  Passed TemplateTests.TPL02_SameLeafNameDifferentPath [10 ms]
+  Passed FormulaTests.F19_Round(v: -1.5, d: 0, s: "-2") [13 ms]
+  Passed FormulaTests.F01_F18_RoundTrip [< 1 ms]
+  Passed TemplateAndModelTests.MS_ModelSelection_FilterBatchKeepOneAndZAxisExclude2D [27 ms]
+  Passed TemplateAndModelTests.TPL02_Placement_CopiesTemplateToTargetFileAndAppliesCopiedNode [1 ms]
+  Passed FormulaTests.F20_Odd(v: 2, d: 0, e: False) [5 ms]
+  Passed TemplateAndModelTests.TPL02_Placement_EmptyPath_DoesNotTouchDgnOrTemplateMgr [< 1 ms]
+  Passed FormulaTests.F20_Odd(v: 3.3999999999999999, d: 1, e: False) [< 1 ms]
+  Passed FormulaTests.F20_Odd(v: 2.5, d: 0, e: True) [< 1 ms]
+  Passed FormulaTests.F20_Odd(v: 3, d: 0, e: True) [< 1 ms]
+  Passed FormulaTests.F21_AllEven(dh: 1, m: 1, e: False) [< 1 ms]
+  Passed FormulaTests.F21_AllEven(dh: 1, m: 2, e: True) [< 1 ms]
+  Passed FormulaTests.F21_AllEven(dh: 1.5, m: 4, e: True) [< 1 ms]
+  Passed TemplateAndModelTests.TPL02_CollectFromRawTree_FiltersGroupsAndEmptyAndDeduplicates [1 ms]
+  Passed OrthoTests.R02_AutoKeepsSign [33 ms]
+  Passed OrthoTests.Collinear [< 1 ms]
+  Passed FormulaTests.F16_Grid_1_5m [2 ms]
+  Passed Tool1ManagerTests.TC_EL_04_05_06_CorruptNeverOverwrites_ReadOnlyBlocksWrite_WriteFailureKeepsWorkingAndExports [14 ms]
+  Passed TemplateAndModelTests.TPL02_NullCatalog_ThrowsExplicitException_NeverEmptyList [17 ms]
+  Passed TemplateAndModelTests.TPL02_Placement_FindCopyApplyFailures_ReportExactPath_NeverSilentFallback [1 ms]
+  Passed Tool6And7And8Tests.TC_INC_02_And_VIS_01_To_06_UniformMoveF28_CopyAdoptionB03A_AndMultiViewportVisibility [59 ms]
+  Passed Tool1ManagerTests.TC_IE_02_04_06_ImportDeduplicatesRenamesPreservesSecondaryAndDeterministicGuids [25 ms]
+  Passed ServiceTests.Delete_KeepCenterline [68 ms]
+  Passed Tool2AndTool3Tests.TC_T2_10_12_14_31_GroupBaseIncludesInvalidUnexcluded_CrossDedup_AndParamChangeInvalidatesS5 [77 ms]
+  Passed Tool4AndTool5Tests.TC_T4_16_17_18_23_24_25_ConstructTx04A_CancelS1_InboundEscAbort_AndNonConstruct [84 ms]
+  Passed ServiceTests.Odd_OnThenRestore [16 ms]
+  Passed ServiceTests.Create_PartialFailure [< 1 ms]
+  Passed Tool6And7And8Tests.TC_T7_01_To_13_AutoAxisR01R02_DirectionArrow_GlobalBlock_SkipVsFailedCell_AndBatchSummary [27 ms]
+  Passed Tool2AndTool3Tests.TC_T3_01_To_12_DrawFlow_AutoAxisWithLockedLength_ModelSwitchAnd2DZFallback [9 ms]
+  Passed ServiceTests.FlowEngine_Tool3 [4 ms]
+  Passed ServiceTests.Create_NamesAndComplete [2 ms]
+  Passed ServiceTests.Sync_RebuildsAndClearsOdd [2 ms]
+  Passed ServiceTests.Explode_KeepsElements [1 ms]
+  Passed ServiceTests.Create_CancelRollsBackAll [< 1 ms]
+[xUnit.net 00:00:00.31]   Finished:    ElevationScale.Core.Tests
+  Passed Tool4AndTool5Tests.TC_T5_03_To_16_SyncAndReplace_V126CombinedWarning_V116LiveUpdate_SameTargetV122_InvalidMemoryV121_EmptySetV128 [12 ms]
+  Passed Tool6And7And8Tests.TC_T6_03_09_18_20_And_T8_02_SafeIntersection_CenterlineOmission_IncompleteOnlyFlow_AndExplodeOddHidden [10 ms]
+  Passed ServiceTests.Break_SecondSegmentNewNameAndId [3 ms]
+  Passed Tool4AndTool5Tests.TC_T4_BR_07_08_PreselectOneEntersS2_CoincidentBreakKeepsEndpointLabel [3 ms]
+  Passed Tool2AndTool3Tests.TC_T2_16_17_21_23_LayerOffKept_FrozenRemoved_ClipExclusionReconcile_AndSourceDependencyProtection [12 ms]
+  Passed Tool2AndTool3Tests.TC_T2_02_03_05_SelectionAxisLock_BoxMultiAxisArrowSwitch_AndRejectReasons [3 ms]
+  Passed Tool4AndTool5Tests.TC_T4_SE_BatchEmptySetV165_UnlockedBlocksExec_AndActiveModelUncheckedV79 [4 ms]
+
+Test Run Successful.
+Total tests: 65
+     Passed: 65
+ Total time: 0.9050 Seconds
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll (.NETFramework,Version=v4.8)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET Framework 4.8.10011.0)
+[xUnit.net 00:00:00.41]   Discovering: ElevationScale.Core.Tests
+[xUnit.net 00:00:00.54]   Discovered:  ElevationScale.Core.Tests
+[xUnit.net 00:00:00.55]   Starting:    ElevationScale.Core.Tests
+  Passed AutoAxisTests.ZeroVector [53 ms]
+  Passed NamingTests.NoReuse [55 ms]
+  Passed FormulaTests.F19_Round(v: 1.5, d: 0, s: "2") [56 ms]
+  Passed EditTests.F10 [55 ms]
+  Passed FormulaTests.F19_Round(v: -0.0001, d: 2, s: "0.00") [1 ms]
+  Passed FormulaTests.F19_Round(v: 1.2344999999999999, d: 3, s: "1.235") [1 ms]
+  Passed FormulaTests.F19_Round(v: -0.40000000000000002, d: 0, s: "0") [1 ms]
+  Passed FormulaTests.F19_Round(v: 2.5, d: 0, s: "3") [1 ms]
+  Passed FormulaTests.F19_Round(v: -1.5, d: 0, s: "-2") [1 ms]
+  Passed FormulaTests.F01_F18_RoundTrip [1 ms]
+  Passed EditTests.F12 [1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 5, z: 0, is3D: False, e: Y) [24 ms]
+  Passed AutoAxisTests.Resolve(x: 5.0019999999999998, y: 5, z: 0, is3D: False, e: X) [1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 5.0007999999999999, z: 0, is3D: False, e: Y) [1 ms]
+  Passed AutoAxisTests.Resolve(x: 0, y: 5, z: 5, is3D: True, e: Z) [1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 3, z: 0, is3D: False, e: X) [1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 5, z: 5, is3D: True, e: Y) [1 ms]
+  Passed AutoAxisTests.Resolve(x: 5, y: 0, z: 5, is3D: True, e: Z) [1 ms]
+  Passed FormulaTests.F20_Odd(v: 2, d: 0, e: False) [29 ms]
+  Passed FormulaTests.F20_Odd(v: 3.3999999999999999, d: 1, e: False) [1 ms]
+  Passed FormulaTests.F20_Odd(v: 2.5, d: 0, e: True) [1 ms]
+  Passed FormulaTests.F20_Odd(v: 3, d: 0, e: True) [1 ms]
+  Passed FormulaTests.F21_AllEven(dh: 1, m: 1, e: False) [1 ms]
+  Passed FormulaTests.F21_AllEven(dh: 1, m: 2, e: True) [1 ms]
+  Passed FormulaTests.F21_AllEven(dh: 1.5, m: 4, e: True) [1 ms]
+  Passed NamingTests.Sequence(i: 100, s: "AB00") [31 ms]
+  Passed NamingTests.Sequence(i: 67600, s: "AAA000") [1 ms]
+  Passed NamingTests.Sequence(i: 67599, s: "ZZ99") [1 ms]
+  Passed NamingTests.Sequence(i: 0, s: "AA00") [1 ms]
+  Passed FormulaTests.F16_Grid_1_5m [26 ms]
+  Passed OrthoTests.R02_AutoKeepsSign [39 ms]
+  Passed OrthoTests.Collinear [1 ms]
+  Passed TemplateAndModelTests.MS_ModelSelection_FilterBatchKeepOneAndZAxisExclude2D [136 ms]
+  Passed TemplateAndModelTests.TPL02_Placement_CopiesTemplateToTargetFileAndAppliesCopiedNode [6 ms]
+  Passed TemplateAndModelTests.TPL02_Placement_EmptyPath_DoesNotTouchDgnOrTemplateMgr [2 ms]
+  Passed TemplateAndModelTests.TPL02_CollectFromRawTree_FiltersGroupsAndEmptyAndDeduplicates [5 ms]
+  Passed TemplateAndModelTests.TPL02_NullCatalog_ThrowsExplicitException_NeverEmptyList [5 ms]
+  Passed TemplateAndModelTests.TPL02_Placement_FindCopyApplyFailures_ReportExactPath_NeverSilentFallback [3 ms]
+  Passed NamingTests.Derive [80 ms]
+  Passed NamingTests.Capacity [2 ms]
+  Passed TemplateTests.TPL01_DefaultEmpty [216 ms]
+  Passed TemplateTests.TPL02_SameLeafNameDifferentPath [5 ms]
+  Passed Tool2AndTool3Tests.TC_T2_10_12_14_31_GroupBaseIncludesInvalidUnexcluded_CrossDedup_AndParamChangeInvalidatesS5 [244 ms]
+  Passed Tool1ManagerTests.TC_T1_06_SecondarySuggestedNames_IncrementWithoutStacking [252 ms]
+  Passed Tool1ManagerTests.TC_EL_04_05_06_CorruptNeverOverwrites_ReadOnlyBlocksWrite_WriteFailureKeepsWorkingAndExports [28 ms]
+  Passed Tool2AndTool3Tests.TC_T3_01_To_12_DrawFlow_AutoAxisWithLockedLength_ModelSwitchAnd2DZFallback [37 ms]
+  Passed Tool6And7And8Tests.TC_INC_02_And_VIS_01_To_06_UniformMoveF28_CopyAdoptionB03A_AndMultiViewportVisibility [286 ms]
+  Passed ServiceTests.Delete_KeepCenterline [288 ms]
+  Passed Tool1ManagerTests.TC_IE_02_04_06_ImportDeduplicatesRenamesPreservesSecondaryAndDeterministicGuids [23 ms]
+  Passed Tool4AndTool5Tests.TC_T4_16_17_18_23_24_25_ConstructTx04A_CancelS1_InboundEscAbort_AndNonConstruct [313 ms]
+  Passed ServiceTests.Odd_OnThenRestore [23 ms]
+  Passed ServiceTests.Create_PartialFailure [1 ms]
+  Passed Tool2AndTool3Tests.TC_T2_16_17_21_23_LayerOffKept_FrozenRemoved_ClipExclusionReconcile_AndSourceDependencyProtection [48 ms]
+  Passed ServiceTests.FlowEngine_Tool3 [17 ms]
+  Passed Tool6And7And8Tests.TC_T7_01_To_13_AutoAxisR01R02_DirectionArrow_GlobalBlock_SkipVsFailedCell_AndBatchSummary [52 ms]
+  Passed ServiceTests.Create_NamesAndComplete [3 ms]
+  Passed ServiceTests.Sync_RebuildsAndClearsOdd [3 ms]
+  Passed Tool2AndTool3Tests.TC_T2_02_03_05_SelectionAxisLock_BoxMultiAxisArrowSwitch_AndRejectReasons [13 ms]
+  Passed Tool4AndTool5Tests.TC_T5_03_To_16_SyncAndReplace_V126CombinedWarning_V116LiveUpdate_SameTargetV122_InvalidMemoryV121_EmptySetV128 [33 ms]
+  Passed ServiceTests.Explode_KeepsElements [5 ms]
+  Passed ServiceTests.Create_CancelRollsBackAll [1 ms]
+  Passed ServiceTests.Break_SecondSegmentNewNameAndId [8 ms]
+  Passed Tool4AndTool5Tests.TC_T4_BR_07_08_PreselectOneEntersS2_CoincidentBreakKeepsEndpointLabel [12 ms]
+  Passed Tool6And7And8Tests.TC_T6_03_09_18_20_And_T8_02_SafeIntersection_CenterlineOmission_IncompleteOnlyFlow_AndExplodeOddHidden [27 ms]
+  Passed Tool4AndTool5Tests.TC_T4_SE_BatchEmptySetV165_UnlockedBlocksExec_AndActiveModelUncheckedV79 [17 ms]
+  Passed TemplateAndDialogWinFormsTests.TPL02_WinFormsTree_DistinctSameNameLeaves_ExpandAncestors_GroupNoCommit_EscKeepsOriginal [760 ms]
+[xUnit.net 00:00:01.94]   Finished:    ElevationScale.Core.Tests
+  Passed ToolSettingsPanelWinFormsTests.TC_UI_01_And_DefinitionTreePicker_HighDpiScalingAndCategoryGroupBehavior(fontPt: 18) [762 ms]
+  Passed TemplateAndDialogWinFormsTests.TPL02_CatalogFailure_ReportsExplicitError_NotEmptyTree [3 ms]
+  Passed ToolSettingsPanelWinFormsTests.TC_UI_01_And_DefinitionTreePicker_HighDpiScalingAndCategoryGroupBehavior(fontPt: 9) [56 ms]
+  Passed ToolSettingsPanelWinFormsTests.TC_UI_01_And_DefinitionTreePicker_HighDpiScalingAndCategoryGroupBehavior(fontPt: 13.5) [66 ms]
+  Passed ToolSettingsPanelWinFormsTests.TC_T3_03_LockedNumber_LeftCheckboxTooltip_EnterLocks_EndUnlocks_InvalidRestores [23 ms]
+  Passed RemovalConfirmDialogWinFormsTests.TC_T6_01_04_05_06_ThreeColumnsTwoLineHeader_DefaultFocusCancel_CheckboxUpdatesCountsAndDisablesConfirm [907 ms]
+  Passed TemplateAndDialogWinFormsTests.MS07_ModelSelectDialog_HasNoOkCancel_AndEnforcesV32 [197 ms]
+  Passed Tool1ManagerWinFormsTests.TC_IE_05_And_T4_CP_08_ImportFromDgnAndConstructAdjustUsesInstanceK [1 s]
+  Passed Tool1ManagerWinFormsTests.TC_T1_05_10_11_12_15_Search_ShiftMultiSelect_LinkageGrey_ZeroWidthClearsPreview [176 ms]
+
+Test Run Successful.
+Total tests: 75
+     Passed: 75
+ Total time: 3.1035 Seconds
+     1>Done Building Project "D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj" (VSTest target(s)).
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:07.38

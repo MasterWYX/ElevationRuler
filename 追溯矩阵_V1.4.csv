@@ -1,0 +1,499 @@
+﻿需求编号,归属,代码中引用,测试中引用,关联实现与测试文件
+CM-16,公共/架构,否,否,
+CM-18,公共/架构,否,否,
+TERM-01,公共/架构,否,否,
+TERM-02,公共/架构,否,否,
+TERM-03,公共/架构,否,否,
+TERM-04,公共/架构,否,否,
+TERM-05,公共/架构,否,否,
+TERM-06,公共/架构,否,否,
+UI-01,公共/架构,是,否,src/ElevationScale.UI/ToolSettingsPanel.cs
+PRD-ID,公共/架构,否,否,
+EL-01,公共/架构,否,否,
+EL-02,公共/架构,是,是,src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs; src/ElevationScale.Ord/Tools/Support.cs
+EL-02-D,公共/架构,是,是,src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Messages.g.cs; verify/test_core2.py
+EL-02-E,公共/架构,是,否,src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.Core/Messages.g.cs
+EL-02-A/B/C,公共/架构,否,否,
+EL-03,公共/架构,是,否,src/ElevationScale.Core/Instances/RulerInstance.cs; src/ElevationScale.Core/RulerDefinition.cs; src/ElevationScale.Core/RulerGeometry.cs; src/ElevationScale.Core/Tools/RulerFactory.cs
+EL-03-M,公共/架构,否,否,
+EL-04,公共/架构,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs; src/ElevationScale.Ord/Host/RulerElementBuilder.cs
+EL-05,公共/架构,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs; src/ElevationScale.Ord/Host/Stores.cs
+EL-06,公共/架构,是,否,src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+EL-07,公共/架构,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+EL-08,公共/架构,是,否,src/ElevationScale.Core/Instances/RulerInstance.cs; src/ElevationScale.Core/RulerGeometry.cs
+TPL-01,公共/架构,是,是,src/ElevationScale.Core/RulerDefinition.cs; src/ElevationScale.Core/Session.cs; src/ElevationScale.Core/TemplateCatalog.cs; src/ElevationScale.Ord/Templates/ElementTemplateService.cs; src/ElevationScale.Ord/Tools/OrthoGeometry.cs
+TPL-02,公共/架构,是,否,src/ElevationScale.Core/TemplateCatalog.cs; src/ElevationScale.Ord/Templates/ElementTemplateService.cs; src/ElevationScale.Ord/Tools/OrthoGeometry.cs; src/ElevationScale.UI/TemplateTreePicker.cs
+B-01,公共/架构,是,否,src/ElevationScale.Core/Instances/RulerInstance.cs
+B-02,公共/架构,否,否,
+B-03,公共/架构,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+B-03-A,公共/架构,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+A-04,公共/架构,否,否,
+TX-01,公共/架构,是,否,src/ElevationScale.Core/Host/Controllers.cs; src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs; src/ElevationScale.Ord/Templates/ElementTemplateService.cs
+TX-02,公共/架构,是,否,src/ElevationScale.Core/Host/Controllers.cs
+TX-03,公共/架构,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs
+TX-04,公共/架构,是,是,src/ElevationScale.Core/Host/Controllers.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs
+TX-04-A,公共/架构,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs
+TX-05,公共/架构,是,否,src/ElevationScale.Core/Host/Controllers.cs; src/ElevationScale.Core/Instances/RulerInstance.cs; src/ElevationScale.Core/Messages.g.cs
+TX-05-A,公共/架构,是,否,src/ElevationScale.Core/Messages.g.cs
+TX-05-B,公共/架构,是,否,src/ElevationScale.Core/Instances/RulerInstance.cs
+TX-05-C,公共/架构,是,否,src/ElevationScale.Core/Messages.g.cs
+TX-06,公共/架构,是,否,src/ElevationScale.Core/Host/Controllers.cs; src/ElevationScale.Core/Host/IDgnHost.cs
+TX-07,公共/架构,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Messages.g.cs
+TX-08,公共/架构,是,否,src/ElevationScale.Core/Messages.g.cs
+FLOW-ALL-01,公共/架构,是,否,
+FLOW-ALL-02,公共/架构,否,否,
+FLOW-ALL-03,公共/架构,是,是,src/ElevationScale.Ord/Tools/FlowToolBase.cs; verify/test_core2.py
+FLOW-ALL-04,公共/架构,是,是,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs; verify/test_core2.py
+FLOW-ALL-05,公共/架构,否,否,
+FLOW-ALL-06,公共/架构,否,否,
+FLOW-ALL-07,公共/架构,否,否,
+FLOW-ALL-08,公共/架构,否,否,
+FLOW-ALL-09,公共/架构,是,是,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+FLOW-ALL-10,公共/架构,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+F-01,公式,是,否,src/ElevationScale.Core/Formulas.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs
+F-02,公式,是,否,src/ElevationScale.Core/Formulas.cs
+F-03,公式,是,否,src/ElevationScale.Core/Tools/RulerFactory.cs
+F-04,公式,是,是,src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+F-05,公式,是,否,src/ElevationScale.Core/RulerGeometry.cs; src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs
+F-06,公式,是,否,src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+F-07,公式,是,是,src/ElevationScale.Core/Tools/Tool2Workflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+F-08,公式,是,否,src/ElevationScale.Core/Host/IDgnHost.cs
+F-09,公式,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+F-10,公式,是,否,src/ElevationScale.Core/EditOps.cs
+F-11,公式,是,否,src/ElevationScale.Core/EditOps.cs
+F-12,公式,是,否,src/ElevationScale.Core/EditOps.cs
+F-13,公式,是,否,src/ElevationScale.Core/EditOps.cs; src/ElevationScale.Core/Formulas.cs; src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+F-14,公式,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Naming.cs
+F-15,公式,是,否,src/ElevationScale.Core/Formulas.cs
+F-16,公式,是,是,src/ElevationScale.Core/Formulas.cs; src/ElevationScale.Core/RulerGeometry.cs; verify/test_core2.py
+F-17,公式,是,是,src/ElevationScale.Core/Formulas.cs; src/ElevationScale.Core/RulerGeometry.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs
+F-18,公式,是,是,src/ElevationScale.Core/Formulas.cs; verify/test_core2.py
+F-19,公式,是,是,src/ElevationScale.Core/Formulas.cs; verify/test_core2.py
+F-20,公式,是,是,src/ElevationScale.Core/Formulas.cs; verify/test_core2.py
+F-21,公式,是,否,src/ElevationScale.Core/Formulas.cs
+F-22,公式,是,否,src/ElevationScale.Core/Formulas.cs
+F-23,公式,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+F-24,公式,是,否,src/ElevationScale.Core/RulerGeometry.cs
+F-25,公式,是,否,src/ElevationScale.Core/Formulas.cs
+F-26,公式,是,否,src/ElevationScale.Core/Formulas.cs
+F-27,公式,是,否,src/ElevationScale.Core/Formulas.cs
+F-28,公式,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+F-29,公式,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Instances/Completeness.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T1-01,Tool 1,是,是,src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.UI/ManagerForm.cs; verify/test_manager.py
+T1-02,Tool 1,是,是,src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.UI/ManagerForm.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T1-02-A,Tool 1,是,否,src/ElevationScale.Core/Library/ManagerModel.cs
+T1-02-B,Tool 1,否,否,
+T1-02-C,Tool 1,是,是,src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.UI/ManagerForm.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T1-03,Tool 1,是,是,src/ElevationScale.Core/Messages.g.cs; verify/test_manager.py
+T1-04,Tool 1,是,是,src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.UI/ManagerForm.cs; verify/test_manager.py
+T1-04-A,Tool 1,否,否,
+T1-05,Tool 1,是,是,src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.UI/ManagerForm.cs; src/ElevationScale.UI/ParamPanel.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs; verify/test_manager.py
+T1-05-A,Tool 1,是,否,
+T1-05-B,Tool 1,是,否,src/ElevationScale.UI/ParamPanel.cs
+T1-05-C,Tool 1,是,否,src/ElevationScale.UI/ManagerForm.cs
+T1-05-D,Tool 1,是,是,src/ElevationScale.Core/Library/ManagerModel.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs; verify/test_manager.py
+T1-13,Tool 1,是,是,src/ElevationScale.Core/RulerDefinition.cs; src/ElevationScale.Ord/Host/RulerElementBuilder.cs; src/ElevationScale.UI/ParamPanel.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T1-14,Tool 1,是,否,src/ElevationScale.Core/RulerDefinition.cs; src/ElevationScale.UI/ParamPanel.cs
+T1-15,Tool 1,是,否,src/ElevationScale.Ord/Addin.cs
+T1-16,Tool 1,是,是,src/ElevationScale.Ord/Addin.cs; src/ElevationScale.UI/ManagerForm.cs; src/ElevationScale.UI/ManagerViewGuard.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T1-06,Tool 1,是,否,src/ElevationScale.Core/Library/ManagerModel.cs
+T1-07,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+T1-08,Tool 1,是,是,src/ElevationScale.Core/TemplateCatalog.cs; src/ElevationScale.Ord/Host/Stores.cs; src/ElevationScale.UI/ParamPanel.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T1-09,Tool 1,是,是,src/ElevationScale.Core/RulerDefinition.cs; src/ElevationScale.Core/RulerGeometry.cs; verify/test_core2.py
+T1-10,Tool 1,是,是,src/ElevationScale.Core/RulerDefinition.cs; src/ElevationScale.UI/ParamPanel.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T1-11,Tool 1,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/RulerDefinition.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T1-12,Tool 1,是,否,src/ElevationScale.UI/ManagerForm.cs
+T1-POS,Tool 1,否,否,
+IE-01,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Library/ManagerModel.cs
+IE-22,Tool 1,是,是,src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.UI/ManagerForm.cs; tests/ElevationScale.Core.Tests/Tool1ManagerTests.cs
+IE-06/32,Tool 1,否,否,
+IE-09,Tool 1,是,是,src/ElevationScale.Core/Library/DefinitionImporter.cs; verify/test_core2.py
+IE-12/13,Tool 1,是,是,src/ElevationScale.Core/Naming.cs
+IE-NAME,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs; src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Naming.cs
+IE-20/33,Tool 1,是,否,
+IE-30,Tool 1,否,否,
+T1-IE-01,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Library/ManagerModel.cs
+T1-IE-02,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs; src/ElevationScale.Core/Library/ManagerModel.cs
+T1-IE-03,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs; src/ElevationScale.Core/Library/DefinitionLibrary.cs
+T1-IE-04,Tool 1,是,否,src/ElevationScale.Core/Library/ManagerModel.cs; src/ElevationScale.Ord/Templates/ElementTemplateService.cs
+T1-IE-05,Tool 1,是,否,src/ElevationScale.UI/ManagerForm.cs
+IE-34,Tool 1,是,是,src/ElevationScale.Core/Library/DefinitionImporter.cs; src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Naming.cs; tests/ElevationScale.Core.Tests/Tool1ManagerTests.cs; verify/test_core2.py
+IE-34-A,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs
+IE-34-B,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs; src/ElevationScale.Core/Naming.cs
+IE-34-C,Tool 1,是,是,src/ElevationScale.Core/Library/DefinitionLibrary.cs; src/ElevationScale.Core/Naming.cs; tests/ElevationScale.Core.Tests/Tool1ManagerTests.cs
+IE-34-D,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs; src/ElevationScale.Core/Naming.cs
+IE-34-E,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionLibrary.cs
+IE-34-F,Tool 1,否,否,
+IE-34-G,Tool 1,否,否,
+IE-34-H,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs; src/ElevationScale.Core/Library/DefinitionLibrary.cs
+IE-34-I,Tool 1,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs
+SG-00,Tool 1,是,是,src/ElevationScale.Core/RulerDefinition.cs; src/ElevationScale.Core/RulerGeometry.cs; verify/core2.py
+SG-01,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-02,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-10,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-11,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-12,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-13,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-14,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-20,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-21,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-22,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-23,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-24,Tool 1,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/RulerGeometry.cs; verify/test_core2.py
+SG-25,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs; src/ElevationScale.Ord/Host/RulerElementBuilder.cs
+SG-30,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+SG-31,Tool 1,是,否,src/ElevationScale.Core/Instances/Completeness.cs; src/ElevationScale.Core/RulerGeometry.cs
+TXT-01,Tool 1,是,否,src/ElevationScale.Core/RulerGeometry.cs
+TXT-02,Tool 1,是,否,src/ElevationScale.Ord/Host/RulerElementBuilder.cs
+TXT-03,Tool 1,是,否,src/ElevationScale.Ord/Host/RulerElementBuilder.cs
+MS-00,公共,是,否,src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.UI/ModelSelectDialog.cs
+MS-01,公共,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+MS-02,公共,是,是,src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.UI/ModelSelectDialog.cs; tests/ElevationScale.Core.Tests/TemplateAndModelTests.cs
+MS-03,公共,是,是,src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.UI/ModelSelectDialog.cs; tests/ElevationScale.Core.Tests/TemplateAndModelTests.cs
+MS-04,公共,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.Core/Session.cs; src/ElevationScale.Ord/Addin.cs
+MS-04-B,公共,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Session.cs; src/ElevationScale.Ord/Addin.cs; src/ElevationScale.Ord/UI/Settings.cs
+MS-04-C,公共,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.Ord/Tools/LineToRulerTool.cs; src/ElevationScale.Ord/UI/Settings.cs
+MS-04-E,公共,是,否,src/ElevationScale.Ord/UI/Settings.cs
+MS-04-C-T,公共,是,否,src/ElevationScale.Ord/UI/Settings.cs
+MS-05,公共,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+MS-06,公共,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.UI/ModelSelectDialog.cs; tests/ElevationScale.Core.Tests/TemplateAndModelTests.cs
+MS-07,公共,是,否,src/ElevationScale.UI/ModelSelectDialog.cs
+MS-08,公共,是,否,src/ElevationScale.Core/Messages.g.cs
+MS-09,公共,是,否,src/ElevationScale.Core/ModelSelection.cs
+MS-10,公共,是,否,src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs; src/ElevationScale.UI/ModelSelectDialog.cs
+MS-11,公共,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/ModelSelection.cs; tests/ElevationScale.Core.Tests/TemplateAndModelTests.cs
+MS-12,公共,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+MS-12-T4,公共,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+MS-12-T5,公共,否,否,
+MS-12-T6,公共,否,否,
+MS-12-T8,公共,否,否,
+MS-13,公共,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/ModelSelection.cs; src/ElevationScale.UI/ModelSelectDialog.cs
+MS-14,公共,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+MS-15-A,公共,否,否,
+MS-15-B,公共,否,否,
+MS-15-C,公共,是,否,src/ElevationScale.Core/Messages.g.cs
+MS-15-D,公共,否,否,
+MS-15-E,公共,否,否,
+LY-01,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+LY-02,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+LY-03,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+LY-04,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+LY-05,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+LY-06,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+LY-07,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+LY-08,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+LY-09,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-SEL-03,Tool 2,否,否,
+T2-SEL-04,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-AXIS-03,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-SEL-01,Tool 2,否,否,
+T2-SEL-02,Tool 2,否,否,
+T2-SEL-05,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-SEL-06,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-SEL-07,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-SEL-08,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-SEL-09,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-SEL-10,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-AXIS-00,Tool 2,否,否,
+T2-AXIS-01,Tool 2,否,否,
+T2-AXIS-02,Tool 2,否,否,
+T2-AXIS-04,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.UI/ToolSettingsPanel.cs
+T2-AXIS-05,Tool 2,否,否,
+T2-AXIS-06,Tool 2,否,否,
+T2-BASE-00,Tool 2,否,否,
+T2-BASE-03,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-BASE-01,Tool 2,否,否,
+T2-BASE-02,Tool 2,否,否,
+T2-39,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs; src/ElevationScale.Ord/Tools/Support.cs
+T2-BASE-04,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-INPUT-10,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-INPUT-11,Tool 2,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/RulerFactory.cs; src/ElevationScale.Ord/Tools/Support.cs; verify/test_core2.py
+T2-INPUT-12,Tool 2,否,否,
+T2-INPUT-01,Tool 2,否,否,
+T2-INPUT-02,Tool 2,否,否,
+T2-INPUT-03/04,Tool 2,是,否,src/ElevationScale.Core/Session.cs
+T2-INPUT-05,Tool 2,否,否,
+T2-PREV-01,Tool 2,否,否,
+T2-PREV-02,Tool 2,是,否,src/ElevationScale.Ord/Tools/Support.cs
+T2-PREV-03,Tool 2,是,否,src/ElevationScale.Ord/Tools/Support.cs
+T2-PREV-04,Tool 2,否,否,
+T2-PREV-05,Tool 2,否,否,
+T2-PREV-06,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-PREV-07,Tool 2,否,否,
+T2-PREV-08B,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-PREV-08C,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Ord/Tools/LineToRulerTool.cs
+T2-PREV-09,Tool 2,否,否,
+T2-PREV-10,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-00,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-01,Tool 2,否,否,
+T2-MODEL-02,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-03,Tool 2,否,否,
+T2-MODEL-04,Tool 2,否,否,
+T2-MODEL-05-A,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-05-B,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-MODEL-05-C,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-MODEL-05-D,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-05-E,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-06,Tool 2,否,否,
+T2-MODEL-07,Tool 2,否,否,
+T2-MODEL-08,Tool 2,否,否,
+T2-MODEL-09,Tool 2,否,否,
+T2-MODEL-10,Tool 2,否,否,
+T2-MODEL-11,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-MODEL-12,Tool 2,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+T2-MODEL-12-A,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-12-B,Tool 2,是,是,src/ElevationScale.Core/Tools/Tool2Workflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+T2-MODEL-12-C,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-12-D,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-12-E,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-MODEL-12-F,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-12-G,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-13,Tool 2,否,否,
+T2-MODEL-14,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-MODEL-15,Tool 2,否,否,
+T2-MODEL-16,Tool 2,否,否,
+T2-MODEL-17,Tool 2,否,否,
+T2-MODEL-18,Tool 2,否,否,
+T2-MODEL-19,Tool 2,否,否,
+T2-MODEL-20,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+VIS-07,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs; src/ElevationScale.Ord/Addin.cs
+VIS-08,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs; src/ElevationScale.Ord/Addin.cs
+VIS-09,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+VIS-10,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+VIS-11,Tool 2,是,否,src/ElevationScale.Ord/Tools/Support.cs
+T2-EXEC-01,Tool 2,是,否,src/ElevationScale.Core/Host/Controllers.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-EXEC-02,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-EXEC-03,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-EXEC-04,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-EXEC-05,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-EXEC-25,Tool 2,否,否,
+T2-EXEC-06-A,Tool 2,是,否,src/ElevationScale.Core/Session.cs
+T2-EXEC-06-B,Tool 2,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+T2-EXEC-06-C/D,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-EXEC-06-E,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-EXEC-06-F,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-EXEC-07,Tool 2,是,否,src/ElevationScale.Core/Naming.cs; src/ElevationScale.Core/Session.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs; src/ElevationScale.Ord/Host/Stores.cs
+T2-EXEC-08,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-EXEC-09,Tool 2,是,否,src/ElevationScale.Core/Messages.g.cs
+T2-UI-04,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-UI-04-T,Tool 2,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+T2-UI-05,Tool 2,否,否,
+ENTER-01,公共/架构,是,是,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs; src/ElevationScale.Core/Workflow/FlowEngine.cs; src/ElevationScale.UI/ToolSettingsPanel.cs; verify/test_core2.py
+T2-UI-01,Tool 2,否,否,
+T2-UI-02,Tool 2,是,否,src/ElevationScale.Ord/Tools/FlowToolBase.cs
+T2-UI-03,Tool 2,是,否,src/ElevationScale.Core/Workflow/FlowEngine.cs; src/ElevationScale.Ord/Tools/FlowToolBase.cs; src/ElevationScale.UI/ToolSettingsPanel.cs
+VAL-S1,公共/架构,否,否,
+VAL-S2,公共/架构,否,否,
+VAL-S3,公共/架构,否,否,
+VAL-S4,公共/架构,否,否,
+VAL-S5,公共/架构,否,否,
+VAL-S6,公共/架构,否,否,
+VAL-S7,公共/架构,否,否,
+VAL-S8,公共/架构,是,否,
+T3-01,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-02,Tool 3,是,否,src/ElevationScale.Core/Session.cs
+T3-03,Tool 3,是,否,src/ElevationScale.Ord/Tools/DrawRulerTool.cs
+T3-04,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-05,Tool 3,是,是,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs; verify/test_core2.py
+T3-06,Tool 3,是,是,src/ElevationScale.Core/Session.cs; src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+T3-AUTO-01,Tool 3,是,否,src/ElevationScale.Core/AutoAxis.cs; src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-AUTO-02,Tool 3,是,否,src/ElevationScale.Core/Formulas.cs
+T3-AUTO-03,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-AUTO-04,Tool 3,是,是,src/ElevationScale.Core/AutoAxis.cs; src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+T3-AUTO-05,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-07,Tool 3,是,否,src/ElevationScale.UI/DefinitionTreePicker.cs
+T3-08,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-09,Tool 3,是,是,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs; verify/test_core2.py
+T3-10,Tool 3,是,否,src/ElevationScale.Core/Messages.g.cs
+T3-11,Tool 3,是,否,src/ElevationScale.Ord/Tools/DrawRulerTool.cs
+T3-12,Tool 3,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs; src/ElevationScale.UI/ToolSettingsPanel.cs; tests/ElevationScale.Core.Tests/Tool2AndTool3Tests.cs
+T3-13,Tool 3,是,否,src/ElevationScale.Core/Host/Controllers.cs
+T3-14,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-15,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T3-16,Tool 3,是,否,src/ElevationScale.Core/Tools/DrawRulerWorkflow.cs
+T4-00,Tool 4,否,是,verify/test_core2.py
+T4-01,Tool 4,否,否,
+T4-GEN-01,Tool 4,是,否,src/ElevationScale.Core/Instances/Completeness.cs; src/ElevationScale.Core/Messages.g.cs
+T4-GEN-02,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-GEN-03,Tool 4,是,否,src/ElevationScale.Core/Instances/RulerInstance.cs
+T4-GEN-04,Tool 4,否,否,
+T4-GEN-05,Tool 4,是,否,src/ElevationScale.Core/Host/Controllers.cs
+T4-GEN-06,Tool 4,否,否,
+T4-GEN-07,Tool 4,是,否,src/ElevationScale.Core/Formulas.cs; src/ElevationScale.Core/Messages.g.cs
+T4-GEN-08,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-GEN-09,Tool 4,否,否,
+T4-GEN-10,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-GEN-11,Tool 4,否,否,
+T4-GEN-12,Tool 4,否,否,
+T4-PREV-01,Tool 4,是,否,
+T4-PREV-01-A,Tool 4,是,否,
+T4-SE-12,Tool 4,是,否,
+T4-SE-15,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-SE-16,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-SE-00,Tool 4,否,否,
+T4-SE-01,Tool 4,否,否,
+T4-SE-02,Tool 4,否,否,
+T4-SE-03,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-SE-04,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-SE-05,Tool 4,否,否,
+T4-SE-06,Tool 4,否,否,
+T4-SE-07,Tool 4,否,否,
+T4-SE-08,Tool 4,是,否,
+T4-SE-09,Tool 4,否,否,
+T4-SE-10,Tool 4,否,否,
+T4-SE-11,Tool 4,是,否,
+T4-SE-13,Tool 4,否,否,
+T4-SE-14,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.UI/ToolSettingsPanel.cs
+T4-BR-01,Tool 4,否,否,
+T4-BR-02,Tool 4,否,是,verify/test_core2.py
+T4-BR-03,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-BR-04,Tool 4,否,否,
+T4-BR-05,Tool 4,否,否,
+T4-BR-06,Tool 4,否,否,
+T4-BR-07,Tool 4,是,是,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs
+T4-BR-08,Tool 4,否,否,
+T4-BR-09,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-BR-10,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T4-IN-01,Tool 4,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs
+T4-IN-02,Tool 4,是,否,src/ElevationScale.Core/Host/IDgnHost.cs
+T4-IN-03,Tool 4,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs
+T4-IN-04,Tool 4,是,否,src/ElevationScale.Core/Library/DefinitionImporter.cs
+T4-IN-05,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-IN-06,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-IN-09,Tool 4,否,是,verify/test_core2.py
+T4-IN-10,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T4-CP-00,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-CP-01,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T4-CP-02,Tool 4,否,否,
+T4-CP-03,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-CP-04,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-CP-05,Tool 4,否,否,
+T4-CP-06,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-CP-07,Tool 4,否,否,
+T4-CP-12,Tool 4,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; verify/test_core2.py
+T4-OD-00,Tool 4,否,否,
+T4-OD-01/02,Tool 4,否,否,
+T4-OD-03,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-OD-04,Tool 4,是,否,src/ElevationScale.Ord/Host/RulerElementBuilder.cs
+T4-OD-05,Tool 4,否,否,
+T4-OD-06,Tool 4,否,否,
+T4-OD-07,Tool 4,否,否,
+T4-OD-08,Tool 4,是,否,src/ElevationScale.Core/Host/Controllers.cs
+T4-OD-09,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T4-IN-07,Tool 4,否,否,
+T4-IN-08,Tool 4,是,否,src/ElevationScale.Core/Host/Controllers.cs
+T4-CP-08,Tool 4,是,是,src/ElevationScale.UI/ManagerForm.cs; src/ElevationScale.UI/ParamPanel.cs; tests/ElevationScale.Core.Tests/WinForms/Tool1ManagerWinFormsTests.cs
+T4-CP-09,Tool 4,否,否,
+T4-CP-10,Tool 4,否,否,
+T4-CP-11,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T4-NP-00,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T4-NP-01,Tool 4,否,否,
+T4-NP-02,Tool 4,是,否,src/ElevationScale.Core/Tools/Tool4Ops.cs
+T4-NP-03,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T4-NP-04,Tool 4,是,否,src/ElevationScale.Core/Messages.g.cs
+T5-00,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-01,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-02,Tool 5,是,否,src/ElevationScale.Core/Messages.g.cs
+T5-03,Tool 5,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-04,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-05,Tool 5,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-06,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-07,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-08,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T5-09,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-10,Tool 5,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs; verify/test_core2.py
+T5-11,Tool 5,是,否,src/ElevationScale.Core/Instances/RulerInstance.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-12,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-13,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-14,Tool 5,是,否,src/ElevationScale.UI/DefinitionTreePicker.cs
+T5-15,Tool 5,是,是,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs
+T5-16,Tool 5,是,是,src/ElevationScale.Core/Messages.g.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs
+T5-17,Tool 5,是,是,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; tests/ElevationScale.Core.Tests/Tool4AndTool5Tests.cs
+T5-18,Tool 5,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T5-19,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs
+T5-20,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-21,Tool 5,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T5-22,Tool 5,是,否,src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T6-RANGE,Tool 6,否,否,
+T6-01,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-02,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-03,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-04,Tool 6,是,否,src/ElevationScale.Core/Instances/Completeness.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T6-05,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-06,Tool 6,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-07,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-08,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-09,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-10,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-11,Tool 6,是,是,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Session.cs; src/ElevationScale.UI/RemovalConfirmDialog.cs; tests/ElevationScale.Core.Tests/WinForms/RemovalConfirmDialogWinFormsTests.cs
+T6-12,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T6-13,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs; src/ElevationScale.Ord/Tools/ScopeTool.cs
+T6-14,Tool 6,是,否,src/ElevationScale.Core/Session.cs
+T6-15,Tool 6,是,是,src/ElevationScale.Core/TemplateCatalog.cs; tests/ElevationScale.Core.Tests/WinForms/TemplateAndDialogWinFormsTests.cs
+T6-16,Tool 6,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Tools/Tool5Sync.cs
+T6-17,Tool 6,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+INC-00,Tool 6,否,否,
+I-1,Tool 6,是,是,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs; verify/core2.py; verify/test_core2.py
+I-2,Tool 6,是,否,src/ElevationScale.Core/Instances/Completeness.cs
+I-3,Tool 6,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs; verify/core2.py; verify/test_core2.py
+I-4,Tool 6,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs; verify/core2.py; verify/test_core2.py
+I-5,Tool 6,是,是,src/ElevationScale.Core/Instances/Completeness.cs; src/ElevationScale.Core/Instances/RulerInstance.cs; src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Tools/Tool4And5Workflow.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+I-6,Tool 6,是,是,src/ElevationScale.Core/Instances/Completeness.cs; verify/core2.py; verify/test_core2.py
+INC-NOT,Tool 6,是,否,src/ElevationScale.Core/Instances/Completeness.cs
+LOCK-01,Tool 6,是,否,src/ElevationScale.Core/Instances/Completeness.cs
+T6-04-B,Tool 6,是,否,src/ElevationScale.Core/Messages.g.cs
+T6-04-C,Tool 6,否,否,
+I-7,Tool 6,否,是,tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs; verify/core2.py; verify/test_core2.py
+I-8,Tool 6,是,是,src/ElevationScale.Core/Instances/Completeness.cs; verify/core2.py; verify/test_core2.py
+VIS-01,Tool 2,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+VIS-04,Tool 2,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+VIS-05,Tool 2,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+VIS-06,Tool 2,是,是,src/ElevationScale.Core/Instances/Completeness.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+T8-00,Tool 8,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T8-01,Tool 8,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T8-02,Tool 8,是,否,src/ElevationScale.Core/Messages.g.cs; src/ElevationScale.Core/Session.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs; src/ElevationScale.Ord/Tools/ScopeTool.cs
+T8-03,Tool 8,是,否,src/ElevationScale.Core/Messages.g.cs
+T8-04,Tool 8,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T8-05,Tool 8,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T8-06,Tool 8,是,是,src/ElevationScale.Core/Tools/Tool5Sync.cs; tests/ElevationScale.Core.Tests/Tool6And7And8Tests.cs
+T8-07,Tool 8,是,否,src/ElevationScale.Core/Tools/Tool5Sync.cs; src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+T8-08,Tool 8,是,否,src/ElevationScale.Core/Tools/Tool6And8Workflow.cs
+TECH-01,技术验证,是,否,src/ElevationScale.Ord/Addin.cs
+TECH-02,技术验证,是,否,src/ElevationScale.Ord/Host/NativeTxn.cs
+TECH-03,技术验证,是,否,
+TECH-04,技术验证,是,否,src/ElevationScale.Core/Tools/Tool2Workflow.cs
+TECH-05,技术验证,否,否,
+TECH-06,技术验证,否,否,
+TECH-08,技术验证,是,否,
+TECH-09,技术验证,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Ord/Host/RulerElementBuilder.cs
+TECH-10,技术验证,否,否,
+TECH-11,技术验证,是,否,src/ElevationScale.Core/Instances/Completeness.cs; src/ElevationScale.Ord/Host/Stores.cs
+TECH-12,技术验证,是,否,src/ElevationScale.Ord/Addin.cs; src/ElevationScale.UI/ManagerViewGuard.cs
+TECH-13,技术验证,是,否,src/ElevationScale.Core/Instances/Completeness.cs
+TECH-14,技术验证,是,否,src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Session.cs; src/ElevationScale.Ord/Addin.cs; src/ElevationScale.Ord/Host/Stores.cs
+TECH-15,技术验证,是,否,src/ElevationScale.Ord/Host/NativeTxn.cs
+TECH-16,技术验证,否,否,
+TECH-17,技术验证,否,否,
+TECH-18,技术验证,是,否,
+TECH-19,技术验证,是,否,
+TECH-20,技术验证,否,否,
+TECH-21,技术验证,是,否,src/ElevationScale.Ord/Tools/OrthoTool.cs; src/ElevationScale.Ord/Tools/Support.cs; src/ElevationScale.UI/ParamPanel.cs
+TECH-22,技术验证,否,否,
+ID,公共/架构,是,是,src/ElevationScale.Core/Host/Controllers.cs; src/ElevationScale.Core/Host/IDgnHost.cs; src/ElevationScale.Core/Instances/Completeness.cs; src/ElevationScale.Core/Instances/RulerInstance.cs; src/ElevationScale.Core/Library/DefinitionImporter.cs
+INT-01,公共/架构,否,否,
+INT-02,公共/架构,否,否,
+INT-03,公共/架构,否,否,
+INT-04,公共/架构,否,否,
+INT-05,公共/架构,否,否,
+INT-06,公共/架构,否,否,
+INT-07,公共/架构,是,否,src/ElevationScale.Ord/Tools/Support.cs
+GEO-01,公共/架构,否,否,
+GEO-02,公共/架构,否,否,
+GEO-03,公共/架构,否,否,
+GEO-04,公共/架构,否,否,
+SRC-01,公共/架构,否,否,
+ERR-01,公共/架构,否,否,
+ERR-02,公共/架构,否,否,
+UNDO-01,公共/架构,否,否,
+MSG-01,公共/架构,否,否,
+DEP-01,公共/架构,否,否,
