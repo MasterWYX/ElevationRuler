@@ -1,0 +1,101 @@
+﻿{
+  "session": {
+    "connected": true,
+    "protocolVersion": 1,
+    "processId": 27904,
+    "processName": "OpenRoadsUltimateChina",
+    "executablePath": "D:\\Program Files\\Bentley\\OpenRoadsUltimateChina 2025.00\\OpenRoadsUltimateChina\\OpenRoadsUltimateChina.exe",
+    "productVersion": "25.00.00.191",
+    "sampledAt": "2026-12-21T14:21:18.1813733Z",
+    "dgnPath": "C:\\Users\\WYX\\Desktop\\elevation ruler.dgn",
+    "modelName": "Default",
+    "bridgeVersion": "0.3.0",
+    "capabilities": [
+      "file",
+      "counts",
+      "levels",
+      "selection",
+      "trusted-python"
+    ],
+    "inspection": null,
+    "dgnName": "elevation ruler.dgn",
+    "snapshotAgeMs": 568,
+    "readOnly": true
+  },
+  "file": {
+    "connected": true,
+    "readOnly": true,
+    "processId": 27904,
+    "bridgeVersion": "0.3.0",
+    "dgnPath": "C:\\Users\\WYX\\Desktop\\elevation ruler.dgn",
+    "activeModelName": "Default",
+    "sampledAt": "2026-12-21T14:21:19.1809361Z",
+    "snapshotAgeMs": 13,
+    "models": [
+      {
+        "id": "0",
+        "name": "Default",
+        "description": "Master Model",
+        "is3d": true,
+        "isActive": true
+      }
+    ]
+  },
+  "counts": {
+    "connected": true,
+    "readOnly": true,
+    "processId": 27904,
+    "bridgeVersion": "0.3.0",
+    "dgnPath": "C:\\Users\\WYX\\Desktop\\elevation ruler.dgn",
+    "activeModelName": "Default",
+    "sampledAt": "2026-12-21T14:21:20.1691802Z",
+    "snapshotAgeMs": 8,
+    "models": [
+      {
+        "id": "0",
+        "name": "Default",
+        "description": "Master Model",
+        "is3d": true,
+        "isActive": true,
+        "graphicElementCount": 0
+      }
+    ],
+    "graphicElementCount": 0,
+    "scope": "Non-deleted graphic elements yielded by each model's GetGraphicElements; no reference traversal or recursive component expansion; excludes control/dictionary elements.",
+    "includesReferences": false
+  },
+  "levels": {
+    "connected": true,
+    "readOnly": true,
+    "processId": 27904,
+    "bridgeVersion": "0.3.0",
+    "dgnPath": "C:\\Users\\WYX\\Desktop\\elevation ruler.dgn",
+    "activeModelName": "Default",
+    "sampledAt": "2026-12-21T14:21:21.1683568Z",
+    "snapshotAgeMs": 15,
+    "levels": [
+      {
+        "id": "64",
+        "name": "Default",
+        "description": "",
+        "display": true,
+        "frozen": false
+      }
+    ],
+    "scope": "Levels defined in the active DGN file, not reference or library levels."
+  },
+  "selection": {
+    "connected": true,
+    "readOnly": true,
+    "processId": 27904,
+    "bridgeVersion": "0.3.0",
+    "dgnPath": "C:\\Users\\WYX\\Desktop\\elevation ruler.dgn",
+    "activeModelName": "Default",
+    "sampledAt": "2026-12-21T14:21:22.1815332Z",
+    "snapshotAgeMs": 11,
+    "total": 0,
+    "truncated": false,
+    "elements": [],
+    "scope": "Current selection only; each element includes its source DGN and model. Maximum 100 entries."
+  }
+}
