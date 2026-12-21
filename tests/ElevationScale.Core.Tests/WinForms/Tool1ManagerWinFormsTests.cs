@@ -93,6 +93,46 @@ public class Tool1ManagerWinFormsTests
     }
 
     [Fact]
+    public void ConstructPreviewRetainsKAndInvalidatesGeometryAfterEditing()
+    {
+        var definition = new RulerDefinition { TextStyle = "Arial" };
+        using (var form = new ManagerForm(SampleLib(), ManagerForm.Mode.ConstructAdjust,
+            adjust: definition, adjustInstanceK: 2.5, resolveTypeface: key => new PreviewTypeface { Family = key }))
+        using (var bitmap = new Bitmap(240, 300))
+        using (var box = new PreviewBox { Size = bitmap.Size })
+        {
+            Assert.Equal(2.5, form.Preview.PreviewK);
+            form.Preview.ZoomAt(Point.Empty, 120);
+            Assert.Equal(2.5, form.Preview.PreviewK);
+            int[] Pixels()
+            {
+                box.DrawToBitmap(bitmap, box.ClientRectangle);
+                return Enumerable.Range(0, bitmap.Width * bitmap.Height)
+                    .Select(i => bitmap.GetPixel(i % bitmap.Width, i / bitmap.Width).ToArgb()).ToArray();
+            }
+            box.Show(definition, 2.5);
+            var initial = Pixels();
+            var origin = new Point(60, 85);
+            box.ZoomAt(origin, 12000);
+            Assert.Equal(32, box.Zoom);
+            Assert.False(initial.SequenceEqual(Pixels()));
+            box.ZoomAt(origin, -12000);
+            Assert.Equal(0.1, box.Zoom);
+            Assert.False(initial.SequenceEqual(Pixels()));
+            typeof(PreviewBox).GetMethod("OnMouseDown", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(box, new object[] { new MouseEventArgs(MouseButtons.Right, 1, 15, 22, 0) });
+            Assert.True(initial.SequenceEqual(Pixels()));
+            definition.Labels = SideOption.None;
+            box.Show(definition, 2.5);
+            var lines = Pixels();
+            Assert.False(initial.SequenceEqual(lines));
+            box.Show(definition, 2.5, hasParseError: true);
+            Assert.False(box.HasValidPreview);
+            Assert.False(lines.SequenceEqual(Pixels()));
+        }
+    }
+
+    [Fact]
     public void TC_T1_01_AlignmentLabelStaysBesideItsComboWhenTall()
     {
         using (var panel = new ParamPanel { AutoSize = false, Width = 550, Height = 1100 })

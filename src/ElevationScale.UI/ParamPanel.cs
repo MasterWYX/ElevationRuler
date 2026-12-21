@@ -271,6 +271,22 @@ namespace ElevationScale.UI
         double _k = 1.0;
         string _styleKey;
         PreviewTypeface _face;
+        List<Member> _members;
+        GraphicsPath _labels;
+        double _left, _right, _top, _bottom;
+
+        void ClearGeometry()
+        {
+            _labels?.Dispose();
+            _labels = null;
+            _members = null;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) ClearGeometry();
+            base.Dispose(disposing);
+        }
         public Func<string, PreviewTypeface> ResolveTypeface { get; set; }
         public Action<string> ReportStyleIssue { get; set; }
         public double Zoom { get; private set; } = 1;
@@ -340,7 +356,8 @@ namespace ElevationScale.UI
 
         public void Show(RulerDefinition d, double k = 1.0, bool hasParseError = false)
         {
-            _k = k > 0 ? k : 1.0;
+            ClearGeometry();
+            _k = k > 0 && !double.IsInfinity(k) ? k : 1.0;
             if (d == null || hasParseError)
             {
                 _d = null;
@@ -374,23 +391,13 @@ namespace ElevationScale.UI
             Invalidate();
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        void BuildGeometry(double len)
         {
-            base.OnPaint(e);
-            if (_d == null || Width <= 20 || Height <= 20) return;
-
-            double len = _d.ElevationStep * 4.0 * _k;
-            if (len <= 1e-9 || double.IsInfinity(len)) return;
             var members = RulerGeometry.Build(_d, new RulerPlacement { CMin = 0, CMax = len, C0 = 0, E0 = 0, K = _k });
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var labels = new GraphicsPath(FillMode.Winding))
+            var labels = _labels = new GraphicsPath(FillMode.Winding);
             using (var font = new Font(_face?.Family ?? Font.Name, 100, _face?.Style ?? FontStyle.Regular, GraphicsUnit.Pixel))
             using (var family = font.FontFamily)
             using (var format = StringFormat.GenericTypographic)
-            using (var pen = new Pen(Color.FromArgb(31, 58, 86), 1.2f))
-            using (var fillBrush = new SolidBrush(Color.FromArgb(93, 155, 209)))
-            using (var textBrush = new SolidBrush(Color.FromArgb(20, 20, 20)))
             {
                 double left = 0, right = 0, top = -len, bottom = 0;
                 foreach (var m in members)
@@ -422,12 +429,43 @@ namespace ElevationScale.UI
                     top = Math.Min(top, box.Top);
                     bottom = Math.Max(bottom, box.Bottom);
                 }
-                double s = Zoom * Math.Min((ClientSize.Width - 16) / (right - left), (ClientSize.Height - 16) / (bottom - top));
+                _left = left;
+                _right = right;
+                _top = top;
+                _bottom = bottom;
+                _members = members;
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (_d == null || Width <= 20 || Height <= 20) return;
+            double len = _d.ElevationStep * 4.0 * _k;
+            if (!(len > 1e-9) || double.IsInfinity(len)) return;
+            if (_members == null)
+            {
+                try { BuildGeometry(len); }
+                catch (Exception ex) when (ex is ArgumentException || ex is System.Runtime.InteropServices.ExternalException)
+                {
+                    ClearGeometry();
+                    _d = null;
+                    ReportStyleIssue?.Invoke($"预览绘制失败（{_styleKey}）：{ex.Message}");
+                    return;
+                }
+            }
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(Color.FromArgb(31, 58, 86), 1.2f))
+            using (var fillBrush = new SolidBrush(Color.FromArgb(93, 155, 209)))
+            using (var textBrush = new SolidBrush(Color.FromArgb(20, 20, 20)))
+            {
+                double s = Zoom * Math.Min((ClientSize.Width - 16) / (_right - _left), (ClientSize.Height - 16) / (_bottom - _top));
                 if (!(s > 0) || s > float.MaxValue) return;
-                float ox = (float)((ClientSize.Width - (right + left) * s) / 2 + _offset.X);
-                float oy = (float)((ClientSize.Height - (top + bottom) * s) / 2 + _offset.Y);
+                float ox = (float)((ClientSize.Width - (_right + _left) * s) / 2 + _offset.X);
+                float oy = (float)((ClientSize.Height - (_top + _bottom) * s) / 2 + _offset.Y);
                 PointF Pt(double c, double v) => new PointF(ox + (float)(v * s), oy - (float)(c * s));
-                foreach (var m in members)
+                foreach (var m in _members)
                 {
                     switch (m.Role)
                     {
@@ -453,10 +491,16 @@ namespace ElevationScale.UI
                             break;
                     }
                 }
-                if (labels.PointCount > 0)
+                if (_labels.PointCount > 0)
                 {
-                    using (var view = new Matrix((float)s, 0, 0, (float)s, ox, oy)) labels.Transform(view);
-                    g.FillPath(textBrush, labels);
+                    var state = g.Save();
+                    try
+                    {
+                        g.TranslateTransform(ox, oy);
+                        g.ScaleTransform((float)s, (float)s);
+                        g.FillPath(textBrush, _labels);
+                    }
+                    finally { g.Restore(state); }
                 }
             }
         }
