@@ -1,0 +1,28 @@
+﻿  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll (.NETFramework,Version=v4.8)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET Framework 4.8.10011.0)
+[xUnit.net 00:00:00.47]   Discovering: ElevationScale.Core.Tests
+[xUnit.net 00:00:00.69]   Discovered:  ElevationScale.Core.Tests
+[xUnit.net 00:00:00.70]   Starting:    ElevationScale.Core.Tests
+  Passed Tool1ManagerWinFormsTests.ConstructPreviewRetainsKAndInvalidatesGeometryAfterEditing [1 s]
+  Passed Tool1ManagerWinFormsTests.ManagerRoutesWheelAndLimitsBorderHitTests(mode: ConstructAdjust) [564 ms]
+  Passed Tool1ManagerWinFormsTests.ManagerRoutesWheelAndLimitsBorderHitTests(mode: Normal) [354 ms]
+  Passed Tool1ManagerWinFormsTests.PreviewChangesTypefaceZoomsAndResetsWithoutChangingDefinition [116 ms]
+  Passed Tool1ManagerWinFormsTests.TC_IE_05_And_T4_CP_08_ImportFromDgnAndConstructAdjustUsesInstanceK [338 ms]
+  Passed Tool1ManagerWinFormsTests.TC_T1_05_10_11_12_15_Search_ShiftMultiSelect_LinkageGrey_ZeroWidthClearsPreview [226 ms]
+  Passed Tool1ManagerWinFormsTests.ManagerLocksHeightAndMatchesBothPanes [417 ms]
+  Passed Tool1ManagerWinFormsTests.TC_T1_02C_ShiftRangeExcludesCollapsedDefinitions [180 ms]
+  Passed Tool1ManagerWinFormsTests.TC_T1_01_AlignmentLabelStaysBesideItsComboWhenTall [252 ms]
+[xUnit.net 00:00:05.93]   Finished:    ElevationScale.Core.Tests
+  Passed Tool1ManagerWinFormsTests.ManagerStyleSelectionRepaintsWithTheSelectedSource [766 ms]
+
+Test Run Successful.
+Total tests: 10
+     Passed: 10
+ Total time: 7.3800 Seconds

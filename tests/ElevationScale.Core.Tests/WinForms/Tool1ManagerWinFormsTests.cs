@@ -10,6 +10,51 @@ using Xunit;
 
 public class Tool1ManagerWinFormsTests
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern System.IntPtr SendMessage(System.IntPtr hwnd, int message, System.IntPtr wParam, System.IntPtr lParam);
+
+    static System.IntPtr Coordinates(Point p) => new System.IntPtr((p.X & 0xffff) | (p.Y << 16));
+
+    [Theory]
+    [InlineData(ManagerForm.Mode.Normal)]
+    [InlineData(ManagerForm.Mode.ConstructAdjust)]
+    public void ManagerRoutesWheelAndLimitsBorderHitTests(ManagerForm.Mode mode)
+    {
+        using (var form = new ManagerForm(SampleLib(), mode, adjust: new RulerDefinition(), adjustInstanceK: 3)
+               { Opacity = 0, StartPosition = FormStartPosition.CenterScreen })
+        {
+            form.Show();
+            var entry = form.Parameters.StepBox;
+            Assert.True(entry.Focus());
+            var original = entry.Text;
+            var preview = form.Preview;
+            var wheel = Message.Create(entry.Handle, 0x020A, new System.IntPtr(120 << 16),
+                Coordinates(preview.PointToScreen(new Point(25, 35))));
+            Assert.True(Application.FilterMessage(ref wheel));
+            Assert.Equal(1.2, preview.Zoom, 6);
+            wheel.LParam = Coordinates(entry.PointToScreen(new Point(5, 5)));
+            Assert.False(Application.FilterMessage(ref wheel));
+            Assert.Equal(1.2, preview.Zoom, 6);
+            SendMessage(preview.Handle, 0x0204, new System.IntPtr(2), Coordinates(new Point(25, 35)));
+            SendMessage(preview.Handle, 0x0205, System.IntPtr.Zero, Coordinates(new Point(25, 35)));
+            Assert.Equal(1, preview.Zoom);
+            Assert.Equal(original, entry.Text);
+            Assert.Equal(mode == ManagerForm.Mode.Normal ? 1 : 3, preview.PreviewK);
+
+            int Hit(int x, int y) => SendMessage(form.Handle, 0x0084, System.IntPtr.Zero,
+                Coordinates(new Point(x, y))).ToInt32();
+            var bounds = form.Bounds;
+            foreach (int y in new[] { bounds.Top + 1, bounds.Bottom - 2 })
+            {
+                Assert.Equal(18, Hit(bounds.Left + bounds.Width / 2, y));
+                Assert.Equal(10, Hit(bounds.Left + 1, y));
+                Assert.Equal(11, Hit(bounds.Right - 2, y));
+            }
+            Assert.Equal(10, Hit(bounds.Left + 1, bounds.Top + bounds.Height / 2));
+            Assert.Equal(11, Hit(bounds.Right - 2, bounds.Top + bounds.Height / 2));
+        }
+    }
+
     sealed class MemFs : ILibraryFileAccess
     {
         public string Text;
@@ -30,6 +75,51 @@ public class Tool1ManagerWinFormsTests
             new RulerDefinition { DefinitionId = "10000000-0000-0000-0000-000000000003", StyleNo = 2, Name = "2m", ElevationStep = 2.0 },
         };
         return DefinitionLibrary.Open("C:\\cfg\\lib.xml", new MemFs { Text = DefinitionLibrary.BuildDocument(defs).ToString(), Writable = writable });
+    }
+
+    [Fact]
+    public void ManagerStyleSelectionRepaintsWithTheSelectedSource()
+    {
+        var keys = new List<string>();
+        var styles = new[]
+        {
+            new TextStyleOption { SourceKind = ResourceSourceKind.CurrentDgn, StyleName = "标注" },
+            new TextStyleOption { SourceKind = ResourceSourceKind.Reference, SourceName = "Road.dgn", StyleName = "标注" },
+            new TextStyleOption { SourceKind = ResourceSourceKind.DgnLib, SourceName = "CN.dgnlib", StyleName = "标注" }
+        };
+        using (var form = new ManagerForm(SampleLib(), textStyles: styles, resolveTypeface: key =>
+        {
+            keys.Add(key);
+            return new PreviewTypeface
+            {
+                Family = "Arial",
+                Style = key == "Road.dgn:标注" ? FontStyle.Bold : FontStyle.Regular,
+                Overline = key == "CN.dgnlib:标注"
+            };
+        }) { Opacity = 0 })
+        {
+            form.Show();
+            var box = form.Preview;
+            int[] Render(int index)
+            {
+                form.Parameters.TextStyleCombo.SelectedIndex = index;
+                Assert.Equal(styles[index].StoredKey, keys.Last());
+                Assert.True(box.HasValidPreview);
+                using (var bmp = new Bitmap(box.Width, box.Height))
+                {
+                    box.DrawToBitmap(bmp, box.ClientRectangle);
+                    return Enumerable.Range(0, bmp.Width * bmp.Height)
+                        .Select(i => bmp.GetPixel(i % bmp.Width, i / bmp.Width).ToArgb()).ToArray();
+                }
+            }
+            var local = Render(0);
+            var reference = Render(1);
+            var library = Render(2);
+            Assert.False(local.SequenceEqual(reference));
+            Assert.False(reference.SequenceEqual(library));
+            Assert.False(local.SequenceEqual(library));
+            Assert.True(local.SequenceEqual(Render(0)));
+        }
     }
 
     [Fact]
