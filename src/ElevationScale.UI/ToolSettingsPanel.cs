@@ -60,13 +60,30 @@ namespace ElevationScale.UI
             return cb;
         }
 
-        public TextBox AddText(string label, string current, Action<string> onLiveChanged, bool enabled = true)
+        public TextBox AddText(string label, string current, Action<string> onLiveChanged, bool enabled = true, bool definitionName = false)
         {
             var tb = new TextBox { Text = current ?? "", Dock = DockStyle.Fill, Enabled = enabled, MinimumSize = new Size(130, 0) };
             tb.TextChanged += (s, e) => onLiveChanged?.Invoke(tb.Text);
+            if (definitionName)
+                WatchInput(tb, () => Naming.IsValidName(tb.Text) ? null : "名称限 1～64 个中英文、数字、下划线或短横杠。");
             AddRow(null, label, tb);
             return tb;
         }
+
+        void WatchInput(TextBox box, Func<string> validate)
+        {
+            box.TextChanged += (s, e) =>
+            {
+                var error = validate();
+                box.BackColor = error == null ? SystemColors.Window : Color.MistyRose;
+                _tip.SetToolTip(box, error ?? "");
+                if (error != null && box.Enabled) StatusSink?.Invoke(error);
+            };
+        }
+
+        static bool IsNumber(string text, out double value) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                && !double.IsInfinity(value) && !double.IsNaN(value);
 
         public TextBox AddNumber(string label, Func<double> getter, Action<double> setter, bool mustBePositive = false, bool enabled = true, string format = "0.000")
         {
@@ -77,10 +94,12 @@ namespace ElevationScale.UI
                 Enabled = enabled,
                 MinimumSize = new Size(130, 0),
             };
+            WatchInput(tb, () => !IsNumber(tb.Text, out var value) ? label + "：请输入有效数字。"
+                : mustBePositive && value <= 0 ? label + "：须大于 0。" : null);
             void CommitValue()
             {
                 string raw = (tb.Text ?? "").Trim();
-                if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || double.IsNaN(v) || double.IsInfinity(v))
+                if (!IsNumber(raw, out var v))
                 {
                     string oldText = getter().ToString(format, CultureInfo.InvariantCulture);
                     tb.Text = oldText;
@@ -136,6 +155,8 @@ namespace ElevationScale.UI
                 Dock = DockStyle.Fill,
                 MinimumSize = new Size(130, 0),
             };
+            WatchInput(tb, () => !IsNumber(tb.Text, out var value) ? label + "：请输入有效数字。"
+                : minLength > 0 && value < minLength - uorTolerance ? Messages.Format(minErrorMessageId) : null);
             bool syncing = false;
             lockCb.CheckedChanged += (s, e) => { if (!syncing) lockSetter?.Invoke(lockCb.Checked); };
 
@@ -160,7 +181,7 @@ namespace ElevationScale.UI
                 }
                 if (e.KeyCode == Keys.Enter)
                 {
-                    if (!double.TryParse((tb.Text ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || double.IsNaN(v) || double.IsInfinity(v))
+                    if (!IsNumber(tb.Text, out var v))
                     {
                         string old = getter().ToString("0.000", CultureInfo.InvariantCulture);
                         tb.Text = old;

@@ -7,6 +7,27 @@ using Xunit;
 public class ToolSettingsPanelWinFormsTests
 {
     [Fact]
+    public void WarnDuringTypingWithoutCommittingOrLocking()
+    {
+        using (var panel = new ToolSettingsPanel())
+        {
+            double k = 2;
+            var number = panel.AddNumber("放大倍数", () => k, v => k = v, mustBePositive: true);
+            number.Text = "-1";
+            Assert.Contains("大于", panel.ToolTipControl.GetToolTip(number));
+            number.Text = "3";
+            Assert.True(string.IsNullOrEmpty(panel.ToolTipControl.GetToolTip(number)));
+            Assert.Equal(2, k);
+            var name = panel.AddText("新标尺名称", "1m", _ => { }, definitionName: true);
+            name.Text = "桥/梁";
+            Assert.Contains("名称", panel.ToolTipControl.GetToolTip(name));
+            var filter = panel.AddText("图层", "", _ => { });
+            filter.Text = "桥/梁";
+            Assert.True(string.IsNullOrEmpty(panel.ToolTipControl.GetToolTip(filter)));
+        }
+    }
+
+    [Fact]
     public void TC_T3_03_LockedNumber_LeftCheckboxTooltip_EnterLocks_EndUnlocks_InvalidRestores()
     {
         var statuses = new List<string>();

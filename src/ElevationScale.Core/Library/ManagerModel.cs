@@ -28,7 +28,7 @@ namespace ElevationScale.Core.Library
             for (int s = 1; s <= 5; s++)
             {
                 Secondary[s] = SystemDefault(s);   // 每次打开按系统默认（T1-02-A）
-                _secondarySuggestBase[s] = "";
+                _secondarySuggestBase[s] = "1m";
             }
         }
 
@@ -46,6 +46,7 @@ namespace ElevationScale.Core.Library
             if (!_secondarySuggestBase.TryGetValue(style, out var baseName) || string.IsNullOrEmpty(baseName))
                 return "";
             var existing = new HashSet<string>(In(style).Select(d => d.Name), StringComparer.OrdinalIgnoreCase);
+            if (!existing.Contains(baseName)) return baseName;
             for (int i = 1; i <= 9999; i++)
             {
                 string suffix = "_" + i;
@@ -55,7 +56,7 @@ namespace ElevationScale.Core.Library
                 string cand = prefix + suffix;
                 if (!existing.Contains(cand)) return cand;
             }
-            return "";
+            return Naming.Derive(baseName, existing) ?? "";
         }
 
         /// <summary>IE-NAME + 分类内查重（忽略大小写，含暂存修改）。返回 null 表示通过，否则为文案编号。</summary>

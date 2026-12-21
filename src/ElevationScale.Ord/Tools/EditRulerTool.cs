@@ -147,7 +147,7 @@ namespace ElevationScale.Ord.Tools
                     if (nameBox != null) nameBox.Enabled = b && canWriteLib;
                 }, enabled: canWriteLib);
                 nameBox = panel.AddText("新标尺名称", _ctrl.NewDefinitionName, txt => _ctrl.NewDefinitionName = txt ?? "",
-                    enabled: canWriteLib && toLibCb.Checked);
+                    enabled: canWriteLib && toLibCb.Checked, definitionName: true);
             }
             else if (_ctrl.Mode == "np")
             {

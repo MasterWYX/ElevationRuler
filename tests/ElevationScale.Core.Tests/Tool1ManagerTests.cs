@@ -60,7 +60,7 @@ public class Tool1ManagerTests
         var (lib, _) = MakeLib();
         var m = new ManagerModel(lib, () => $"a0000000-0000-0000-0000-{++seq:000000000000}");
 
-        Assert.Equal("", m.SuggestSecondaryName(1));
+        Assert.Equal("1m", m.SuggestSecondaryName(1));
         var (d0, err0) = m.New(1, "桥梁");
         Assert.Null(err0);
         Assert.Contains(d0.DefinitionId, m.Dirty);

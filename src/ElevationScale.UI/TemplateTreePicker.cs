@@ -17,7 +17,28 @@ namespace ElevationScale.UI
     /// </summary>
     public sealed class TemplateTreePicker : UserControl
     {
-        readonly Button _display = new Button { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Standard, AutoEllipsis = true };
+        sealed class DropButton : Button
+        {
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.Clear(Enabled ? SystemColors.Window : SystemColors.Control);
+                ControlPaint.DrawBorder(g, ClientRectangle, Focused ? SystemColors.Highlight : SystemColors.ControlDark, ButtonBorderStyle.Solid);
+                int arrow = Math.Min(Height - 2, LogicalToDeviceUnits(19));
+                if (arrow < 2 || Width <= arrow + 6) return;
+                var rect = new Rectangle(Width - arrow - 1, 1, arrow, Height - 2);
+                if (ComboBoxRenderer.IsSupported)
+                    ComboBoxRenderer.DrawDropDownButton(g, rect, Enabled
+                        ? System.Windows.Forms.VisualStyles.ComboBoxState.Normal
+                        : System.Windows.Forms.VisualStyles.ComboBoxState.Disabled);
+                else ControlPaint.DrawComboButton(g, rect, Enabled ? ButtonState.Normal : ButtonState.Inactive);
+                TextRenderer.DrawText(g, Text, Font, new Rectangle(4, 1, rect.Left - 5, Height - 2),
+                    Enabled ? ForeColor : SystemColors.GrayText,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+        }
+
+        readonly Button _display = new DropButton { Dock = DockStyle.Fill, AccessibleRole = AccessibleRole.ComboBox };
         readonly ToolStripDropDown _drop = new ToolStripDropDown { AutoClose = true, Padding = Padding.Empty };
         readonly TreeView _tree = new TreeView
         {
@@ -49,7 +70,7 @@ namespace ElevationScale.UI
         public TemplateTreePicker()
         {
             Height = 24;
-            MinimumSize = new Size(120, 22);
+            MinimumSize = new Size(90, 22);
             Controls.Add(_display);
             _host = new ToolStripControlHost(_tree) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false };
             _drop.Items.Add(_host);

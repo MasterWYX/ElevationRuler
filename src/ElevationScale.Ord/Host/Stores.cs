@@ -366,6 +366,33 @@ namespace ElevationScale.Ord.Host
     /// <summary>T1-08 / IE-20：读取当前 DGN、参考文件及已加载 DGNLib 中的文字样式，并按需导入到目标 DGN。</summary>
     internal static class HostTextStyleCatalog
     {
+        static Dictionary<char, System.Drawing.PointF[][]> ReadStrokes(DgnFont font)
+        {
+            var result = new Dictionary<char, System.Drawing.PointF[][]>();
+            foreach (char c in "0123456789.-")
+            {
+                if (!font.IsCharacterPresent(c)) continue;
+                using (var source = font.GetGlyph(c)?.GetGPA())
+                using (var strokes = new GPArray())
+                {
+                    if (source == null || !strokes.CopyContentsOf(source)) continue;
+                    strokes.Stroke(0.001);
+                    var lines = new List<System.Drawing.PointF[]>();
+                    for (int i = 0; i < strokes.Count;)
+                    {
+                        if (strokes.GetCurveType(i) != GPCurveType.LineString) { i++; continue; }
+                        int next = i;
+                        var points = strokes.GetLineString(ref next);
+                        i = Math.Max(i + 1, next);
+                        if (points != null && points.Length > 1)
+                            lines.Add(points.Select(p => new System.Drawing.PointF((float)p.X, (float)-p.Y)).ToArray());
+                    }
+                    if (lines.Count > 0) result.Add(c, lines.ToArray());
+                }
+            }
+            return result;
+        }
+
         public static ElevationScale.UI.PreviewTypeface PreviewFont(string key)
         {
             var model = Session.Instance.GetActiveDgnModel();
@@ -376,15 +403,31 @@ namespace ElevationScale.Ord.Host
             if (run?.IsBold == true) flags |= System.Drawing.FontStyle.Bold;
             if (run?.IsItalic == true) flags |= System.Drawing.FontStyle.Italic;
             if (run?.IsUnderlined == true) flags |= System.Drawing.FontStyle.Underline;
-            return new ElevationScale.UI.PreviewTypeface
+            var face = new ElevationScale.UI.PreviewTypeface
             {
                 Family = font?.Name ?? System.Drawing.SystemFonts.MessageBoxFont.Name,
                 Style = flags,
                 Overline = run?.IsOverlined == true,
                 Warning = missing ? $"文字样式“{key}”缺失，预览采用当前活动文字样式。"
                     : font == null ? $"无法读取“{key}”字体，使用系统字体预览。"
-                    : font.FontType != DgnFontType.TrueType ? $"“{font.Name}”非 TrueType 字体，仅作近似预览。" : null
+                    : null
             };
+            if (font != null && (font.FontType != DgnFontType.TrueType || !HasWindowsFont(font.Name)))
+            {
+                face.Strokes = ReadStrokes(font);
+                face.Outline = font.IsOutlineFont;
+            }
+            return face;
+        }
+
+        static bool HasWindowsFont(string name)
+        {
+            try
+            {
+                using (var family = new System.Drawing.FontFamily(name))
+                    return family.IsStyleAvailable(System.Drawing.FontStyle.Regular);
+            }
+            catch (ArgumentException) { return false; } // 字体仅存在于 Bentley 资源库时读取原生笔画
         }
 
         public static List<TextStyleOption> ReadAll()

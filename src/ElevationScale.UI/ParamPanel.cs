@@ -35,7 +35,8 @@ namespace ElevationScale.UI
         readonly TextBox _lm = new TextBox();
         readonly TextBox _dist = new TextBox();
         readonly ComboBox _dec = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        readonly ComboBox _tstyle = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown };
+        readonly ComboBox _tstyle = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly List<Label> _sections = new List<Label>();
         readonly TextBox _th = new TextBox();
         readonly ComboBox _just = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
 
@@ -75,15 +76,18 @@ namespace ElevationScale.UI
             foreach (TextJust j in Enum.GetValues(typeof(TextJust)))
                 _just.Items.Add(JustText(j));
 
+            AddSection("基本参数");
             AddRow("标尺名称", _name);
             AddRow("高程增量(m)", _step);
             AddRow("左侧标尺宽度(m)", _lw);
             AddRow("右侧标尺宽度(m)", _rw);
             AddRow("元素模板", _tpl);
+            AddSection("刻度线");
             AddRow("添加刻度线", _ticks);
             AddRow("按高程增量倍数创建", _tm);
             AddRow("左侧刻度线长度(m)", _ltl);
             AddRow("右侧刻度线长度(m)", _rtl);
+            AddSection("标注");
             AddRow("标注位置", _labels);
             AddRow("按高程增量倍数标注", _lm);
             AddRow("距标尺中线距离(m)", _dist);
@@ -112,7 +116,6 @@ namespace ElevationScale.UI
             _dec.SelectedIndexChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
             _just.SelectedIndexChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
             _tstyle.SelectedIndexChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
-            _tstyle.TextChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
             _tpl.SelectedPathChanged += (s, e) => { if (!_binding && Current != null) PullAndNotify(); };
         }
 
@@ -130,6 +133,32 @@ namespace ElevationScale.UI
                 _displayToStoredStyle[disp] = o.StoredKey;
                 _tstyle.Items.Add(disp);
             }
+            _tstyle.DropDownWidth = Math.Max(180, _displayToStoredStyle.Keys.Select(x =>
+                TextRenderer.MeasureText(x, _tstyle.Font).Width + SystemInformation.VerticalScrollBarWidth + 12).DefaultIfEmpty().Max());
+        }
+
+        void AddSection(string title)
+        {
+            var heading = new Label { Text = title, AutoSize = true, ForeColor = Color.FromArgb(0, 73, 135),
+                Margin = new Padding(2, _sections.Count == 0 ? 0 : 7, 0, 2) };
+            _sections.Add(heading);
+            RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Controls.Add(heading, 0, RowCount++);
+            SetColumnSpan(heading, 2);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (_sections == null || _sections.Count != 3) return;
+            for (int i = 0; i < _sections.Count; i++)
+            {
+                var header = _sections[i];
+                int top = header.Top + header.Height / 2;
+                int bottom = i < 2 ? _sections[i + 1].Top - 3 : _just.Bottom + 4;
+                if (bottom > top)
+                    e.Graphics.DrawRectangle(SystemPens.ControlLight, 1, top, Math.Max(0, ClientSize.Width - 3), bottom - top);
+            }
         }
 
         static ComboBox SideCombo()
@@ -145,14 +174,15 @@ namespace ElevationScale.UI
         {
             int row = RowCount++;
             RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 8, 4) };
+            var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 3, 5, 3) };
+            c.EnabledChanged += (s, e) => lbl.Enabled = c.Enabled;
             c.Dock = DockStyle.Fill;
             c.Margin = new Padding(0, 2, 0, 2);
             Controls.Add(lbl, 0, row);
             Controls.Add(c, 1, row);
         }
 
-        public string NameText => _name.Text.Trim();
+        public string NameText => _name.Text;
 
         public void Bind(RulerDefinition d, bool nameEditable, string overrideName = null)
         {
@@ -177,7 +207,13 @@ namespace ElevationScale.UI
             _dec.SelectedIndex = Math.Max(0, Math.Min(3, d.Decimals));
 
             var matchDisp = _displayToStoredStyle.FirstOrDefault(kv => string.Equals(kv.Value, d.TextStyle ?? "", StringComparison.OrdinalIgnoreCase)).Key;
-            _tstyle.Text = matchDisp ?? (d.TextStyle ?? "");
+            if (matchDisp == null)
+            {
+                matchDisp = (d.TextStyle ?? "") + "（未找到）";
+                _displayToStoredStyle[matchDisp] = d.TextStyle ?? "";
+                _tstyle.Items.Add(matchDisp);
+            }
+            _tstyle.SelectedItem = matchDisp;
             _th.Text = d.TextHeightMm.ToString("0.#", CultureInfo.InvariantCulture);
             _just.SelectedIndex = (int)d.Justification;
             _binding = false;
@@ -204,6 +240,7 @@ namespace ElevationScale.UI
             d.RightWidth = ParseDouble(_rw.Text, -1, ref bad);
             d.ElementTemplate = _tpl.SelectedPath ?? "";
             d.Ticks = (SideOption)Math.Max(0, _ticks.SelectedIndex);
+            ApplyGreyRules();
             if (_tm.Enabled) d.TickMultiple = ParsePositiveInt(_tm.Text, ref bad);
             if (_ltl.Enabled) d.LeftTickLength = ParseDouble(_ltl.Text, -1, ref bad);
             if (_rtl.Enabled) d.RightTickLength = ParseDouble(_rtl.Text, -1, ref bad);
@@ -218,7 +255,6 @@ namespace ElevationScale.UI
             if (_just.Enabled && _just.SelectedIndex >= 0) d.Justification = (TextJust)_just.SelectedIndex;
 
             _parseInvalid = bad;
-            ApplyGreyRules();
             Changed?.Invoke();
         }
 
@@ -257,6 +293,8 @@ namespace ElevationScale.UI
         public FontStyle Style;
         public bool Overline;
         public string Warning;
+        public Dictionary<char, PointF[][]> Strokes;
+        public bool Outline;
     }
 
     /// <summary>
@@ -293,6 +331,7 @@ namespace ElevationScale.UI
         PointF _offset;
         public bool HasValidPreview => _d != null;
         public double PreviewK => _k;
+        public string TypefaceDescription { get; private set; }
 
         public PreviewBox()
         {
@@ -361,6 +400,7 @@ namespace ElevationScale.UI
         public void Show(RulerDefinition d, double k = 1.0, bool hasParseError = false)
         {
             ClearGeometry();
+            TypefaceDescription = "";
             _k = k > 0 && !double.IsInfinity(k) ? k : 1.0;
             if (d == null || hasParseError)
             {
@@ -377,11 +417,11 @@ namespace ElevationScale.UI
                 try
                 {
                     _face = ResolveTypeface?.Invoke(_styleKey) ?? new PreviewTypeface { Family = Font.Name };
-                    using (var test = new Font(_face.Family ?? Font.Name, 12, _face.Style, GraphicsUnit.Pixel))
+                    if (_face.Strokes == null)
                     {
-                        if (!string.Equals(test.Name, _face.Family, StringComparison.OrdinalIgnoreCase))
-                            _face.Warning += $"预览无法使用字体“{_face.Family}”，改用 {test.Name}。";
-                        _face.Family = test.Name;
+                        using (var family = new FontFamily(_face.Family ?? Font.Name))
+                        using (var test = new Font(family, 12, _face.Style, GraphicsUnit.Pixel))
+                            _face.Family = test.Name;
                     }
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
@@ -392,14 +432,55 @@ namespace ElevationScale.UI
                 }
                 if (!string.IsNullOrEmpty(_face.Warning)) ReportStyleIssue?.Invoke(_face.Warning);
             }
+            if (_d != null && _d.Labels != SideOption.None)
+                TypefaceDescription = _face.Warning ?? $"预览：{_face.Family} · {_styleKey}";
             Invalidate();
+        }
+
+        static void AddNativeText(GraphicsPath path, string text, PreviewTypeface face)
+        {
+            var zero = face.Strokes['0'].SelectMany(p => p).ToArray();
+            float height = zero.Max(p => p.Y) - zero.Min(p => p.Y);
+            if (!(height > 0)) throw new InvalidOperationException("字体数字高度无效");
+            float scale = 100 / height, cursor = 0;
+            foreach (var c in text)
+            {
+                var lines = face.Strokes[c];
+                float min = lines.Min(line => line.Min(p => p.X));
+                float max = lines.Max(line => line.Max(p => p.X));
+                foreach (var line in lines)
+                {
+                    path.StartFigure();
+                    path.AddLines(line.Select(p => new PointF(cursor + (p.X - min) * scale, p.Y * scale)).ToArray());
+                    if (face.Outline) path.CloseFigure();
+                }
+                cursor += (max - min) * scale + 14;
+            }
+            if (!face.Outline)
+            {
+                using (var pen = new Pen(Color.Black, face.Style.HasFlag(FontStyle.Bold) ? 8 : 5)
+                    { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    path.Widen(pen);
+            }
+            if (face.Style.HasFlag(FontStyle.Italic))
+                using (var shear = new Matrix(1, 0, -0.2f, 1, 0, 0)) path.Transform(shear);
+            if (face.Style.HasFlag(FontStyle.Underline))
+                path.AddRectangle(new RectangleF(0, path.GetBounds().Bottom + 4, cursor - 14, 3));
         }
 
         void BuildGeometry(double len)
         {
             var members = RulerGeometry.Build(_d, new RulerPlacement { CMin = 0, CMax = len, C0 = 0, E0 = 0, K = _k });
             var labels = _labels = new GraphicsPath(FillMode.Winding);
-            using (var font = new Font(_face?.Family ?? Font.Name, 100, _face?.Style ?? FontStyle.Regular, GraphicsUnit.Pixel))
+            var native = _face?.Strokes;
+            if (native != null && (!native.ContainsKey('0') ||
+                members.Any(m => m.Text != null && m.Text.Any(c => !native.ContainsKey(c)))))
+            {
+                native = null;
+                ReportStyleIssue?.Invoke($"“{_face.Family}”缺少标注字形，使用系统字体近似预览。");
+            }
+            using (var font = new Font(_face?.Strokes == null ? _face?.Family ?? Font.Name : Font.Name, 100,
+                _face?.Style ?? FontStyle.Regular, GraphicsUnit.Pixel))
             using (var family = font.FontFamily)
             using (var format = StringFormat.GenericTypographic)
             {
@@ -414,7 +495,8 @@ namespace ElevationScale.UI
                     }
                     using (var glyphs = new GraphicsPath())
                     {
-                        glyphs.AddString(m.Text, family, (int)font.Style, 100, PointF.Empty, format);
+                        if (native != null) AddNativeText(glyphs, m.Text, _face);
+                        else glyphs.AddString(m.Text, family, (int)font.Style, 100, PointF.Empty, format);
                         var box = glyphs.GetBounds();
                         if (_face.Overline) glyphs.AddRectangle(new RectangleF(box.Left, box.Top - 5, box.Width, 3));
                         box = glyphs.GetBounds();
@@ -450,7 +532,7 @@ namespace ElevationScale.UI
             if (_members == null)
             {
                 try { BuildGeometry(len); }
-                catch (Exception ex) when (ex is ArgumentException || ex is System.Runtime.InteropServices.ExternalException)
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is System.Runtime.InteropServices.ExternalException)
                 {
                     ClearGeometry();
                     _d = null;

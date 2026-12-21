@@ -10,6 +10,60 @@ using Xunit;
 
 public class Tool1ManagerWinFormsTests
 {
+    [Fact]
+    public void CompactSectionsValidateDraftAndRefreshBeforeCreating()
+    {
+        var messages = new List<string>();
+        using (var form = new ManagerForm(SampleLib(), statusSink: messages.Add) { Opacity = 0 })
+        {
+            form.Show();
+            var panel = form.Parameters;
+            Assert.Equal("搜索高程标尺名称", form.SearchBox.AccessibleName);
+            Assert.Equal("1m_1", panel.NameText);
+            Assert.Equal(new[] { "基本参数", "刻度线", "标注" },
+                panel.Controls.OfType<Label>().Where(l => panel.GetColumnSpan(l) == 2).Select(l => l.Text));
+            Assert.Equal(AccessibleRole.ComboBox, panel.TemplatePicker.Controls.OfType<Button>().Single().AccessibleRole);
+            panel.NameBox.Text = "1m";
+            Assert.False(form.ActionButton.Enabled);
+            panel.NameBox.Text = "桥/梁";
+            Assert.False(form.ExecutePrimaryAction());
+            panel.NameBox.Text = "新桥";
+            foreach (var bad in new[] { "NaN", "abc", "0", "0.3", "-1" })
+            {
+                panel.StepBox.Text = bad;
+                Assert.False(form.ActionButton.Enabled);
+                Assert.False(string.IsNullOrWhiteSpace(messages.Last()));
+                Assert.Empty(form.Preview.TypefaceDescription);
+            }
+            panel.StepBox.Text = "0.5";
+            Assert.NotEmpty(form.Preview.TypefaceDescription);
+            Assert.True(form.ActionButton.Enabled);
+            Assert.True(form.ExecutePrimaryAction());
+            var created = Assert.IsType<RulerDefinition>(form.StructureTree.SelectedNode.Tag);
+            Assert.Equal("新桥", created.Name);
+            Assert.Equal(0.5, created.ElevationStep);
+        }
+    }
+
+    [Fact]
+    public void NativeDigitsRenderWithoutInstalledWindowsFamily()
+    {
+        var messages = new List<string>();
+        var strokes = "0123456789".ToDictionary(c => c, c => new[]
+            { new[] { new PointF(0, 0), new PointF(60, -100), new PointF(60, 0) } });
+        using (var box = new PreviewBox { Size = new Size(220, 260), ReportStyleIssue = messages.Add,
+            ResolveTypeface = key => new PreviewTypeface { Family = "Native Test", Strokes = strokes } })
+        using (var image = new Bitmap(box.Width, box.Height))
+        {
+            box.Show(new RulerDefinition());
+            box.DrawToBitmap(image, box.ClientRectangle);
+            Assert.Empty(messages);
+            Assert.Contains("Native Test", box.TypefaceDescription);
+            Assert.Contains(Enumerable.Range(0, image.Height), y =>
+                Enumerable.Range(5, image.Width - 10).Count(x => image.GetPixel(x, y).GetBrightness() < 0.7f) > 6);
+        }
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     static extern System.IntPtr SendMessage(System.IntPtr hwnd, int message, System.IntPtr wParam, System.IntPtr lParam);
 
@@ -325,7 +379,7 @@ public class Tool1ManagerWinFormsTests
             // T1-05-D：搜索无匹配时一级节点始终显示，树区显示“无匹配的高程标尺”，清空恢复
             form.SearchBox.Text = "不存在的名称";
             Assert.True(form.HasNoSearchMatch);
-            Assert.Equal("高程标尺样式", form.StructureTree.Nodes[0].Text);
+            Assert.Equal("高程标尺定义", form.StructureTree.Nodes[0].Text);
             Assert.Equal("无匹配的高程标尺", form.StructureTree.Nodes[0].Nodes[0].Text);
             form.SearchBox.Text = "";
             Assert.False(form.HasNoSearchMatch);

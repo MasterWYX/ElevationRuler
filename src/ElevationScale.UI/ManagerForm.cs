@@ -32,7 +32,11 @@ namespace ElevationScale.UI
         readonly Func<string, bool> _textStyleExists;
 
         readonly SplitContainer _split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
-        readonly TextBox _search = new TextBox { Dock = DockStyle.Top };
+        const string SearchPrompt = "搜索高程标尺名称";
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr wParam, string text);
+        readonly TextBox _search = new TextBox { Dock = DockStyle.Fill, AccessibleName = SearchPrompt };
+        readonly Label _notice = new Label { Dock = DockStyle.Bottom, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
         readonly TreeView _tree = new TreeView
         {
             Dock = DockStyle.Fill,
@@ -51,6 +55,7 @@ namespace ElevationScale.UI
         readonly Button _export = new Button { Text = "导出", AutoSize = true };
 
         readonly HashSet<string> _multiIds = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<int, string> _draftNames = new Dictionary<int, string>();
         string _anchorId;
         HashSet<string> _expandedBeforeSearch;
         readonly Timer _longPressTimer = new Timer { Interval = 550 };
@@ -112,13 +117,16 @@ namespace ElevationScale.UI
             MaximizeBox = false;
             SizeGripStyle = SizeGripStyle.Hide;
             ShowInTaskbar = false;
-            ClientSize = new Size(LogicalToDeviceUnits(580), LogicalToDeviceUnits(560));
-            MinimumSize = new Size(LogicalToDeviceUnits(520), 0);
+            ClientSize = new Size(LogicalToDeviceUnits(492), LogicalToDeviceUnits(560));
+            MinimumSize = new Size(LogicalToDeviceUnits(462), 0);
 
             _params = new ParamPanel(templateCatalogLoader, textStyles) { Dock = DockStyle.Fill, AutoScroll = true };
             _preview.Height = LogicalToDeviceUnits(180);
             _preview.ResolveTypeface = resolveTypeface;
-            _preview.ReportStyleIssue = statusSink;
+            _preview.ReportStyleIssue = ReportStatus;
+            _notice.Height = Font.Height + LogicalToDeviceUnits(5);
+            _notice.Padding = new Padding(6, 0, 6, 0);
+            _notice.ForeColor = Color.Firebrick;
 
             var leftTreeHost = new Panel { Dock = DockStyle.Fill };
             leftTreeHost.Controls.Add(_tree);
@@ -128,31 +136,54 @@ namespace ElevationScale.UI
             bottomLeft.Controls.Add(_import);
             bottomLeft.Controls.Add(_export);
 
-            var left = new Panel { Dock = DockStyle.Fill, Padding = new Padding(6) };
+            var searchBar = new Panel { Dock = DockStyle.Top, Height = _search.PreferredHeight + LogicalToDeviceUnits(5) };
+            var clear = new Button { Text = "×", Dock = DockStyle.Right, Width = _search.PreferredHeight,
+                AccessibleName = "清除搜索", FlatStyle = FlatStyle.Flat, Visible = false };
+            clear.FlatAppearance.BorderSize = 0;
+            clear.Click += (s, e) => { _search.Clear(); _search.Focus(); };
+            _search.HandleCreated += (s, e) => SendMessage(_search.Handle, 0x1501, (IntPtr)1, SearchPrompt);
+            _search.TextChanged += (s, e) => clear.Visible = _search.TextLength > 0;
+            _search.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Escape || _search.TextLength == 0) return;
+                _search.Clear();
+                e.SuppressKeyPress = true;
+            };
+            searchBar.Controls.Add(_search);
+            searchBar.Controls.Add(clear);
+            var left = new Panel { Dock = DockStyle.Fill, Padding = new Padding(5, 6, 2, 6) };
             left.Controls.Add(leftTreeHost);
-            left.Controls.Add(_search);
+            left.Controls.Add(searchBar);
             left.Controls.Add(_preview);
             left.Controls.Add(bottomLeft);
             _split.Panel1.Controls.Add(left);
 
             var bottomRight = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 4, 0, 0) };
+            foreach (var b in new[] { _import, _export, _action }) b.Width = LogicalToDeviceUnits(66);
             if (mode == Mode.ConstructAdjust)
             {
                 var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
                 bottomRight.Controls.Add(cancel);
                 CancelButton = cancel;
             }
+            else
+            {
+                var close = new Button { Text = "关闭", AutoSize = true, Width = _action.Width };
+                close.Click += (s, e) => Close();
+                bottomRight.Controls.Add(close);
+            }
             bottomRight.Controls.Add(_action);
 
-            var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(6) };
+            var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(1, 6, 5, 6) };
             right.Controls.Add(_params);
             right.Controls.Add(bottomRight);
             _split.Panel2.Controls.Add(right);
             Controls.Add(_split);
+            Controls.Add(_notice);
 
-            int minLeft = LogicalToDeviceUnits(180);
-            int minRight = LogicalToDeviceUnits(300);
-            int defSplit = LogicalToDeviceUnits(220);
+            int minLeft = LogicalToDeviceUnits(162);
+            int minRight = LogicalToDeviceUnits(274);
+            int defSplit = LogicalToDeviceUnits(188);
             Load += (s, e) =>
             {
                 ApplySplitterBounds(minLeft, minRight, SessionMemory.Instance.Get(_dgnKey, "t1", "split", defSplit));
@@ -178,7 +209,7 @@ namespace ElevationScale.UI
                 EditedDefinition = (adjust ?? new RulerDefinition()).Clone();
                 EditedDefinition.Name = adjustName ?? EditedDefinition.Name;
                 _params.Bind(EditedDefinition, nameEditable: false, overrideName: EditedDefinition.Name);
-                _preview.Show(EditedDefinition, _previewK, _params.HasParseError);
+                RefreshPreview();
                 _action.Text = "确定";
                 _action.Enabled = true;
             }
@@ -196,7 +227,7 @@ namespace ElevationScale.UI
             if (IsDisposed) return;
             var right = _params.Parent;
             int content = _params.GetPreferredSize(new Size(_params.Width, 0)).Height
-                + right.Padding.Vertical + _action.Parent.GetPreferredSize(Size.Empty).Height;
+                + right.Padding.Vertical + _action.Parent.GetPreferredSize(Size.Empty).Height + _notice.Height;
             int outer = Math.Min(Screen.FromControl(this).WorkingArea.Height, content + Height - ClientSize.Height);
             MaximumSize = Size.Empty;
             MinimumSize = new Size(MinimumSize.Width, outer);
@@ -229,7 +260,11 @@ namespace ElevationScale.UI
         void WireEvents()
         {
             _search.TextChanged += (s, e) => Rebuild();
-            _tree.AfterSelect += (s, e) => ShowSelectedNode();
+            _tree.AfterSelect += (s, e) =>
+            {
+                if (e.Node.Tag is int) _multiIds.Clear();
+                ShowSelectedNode();
+            };
             _tree.NodeMouseDoubleClick += OnNodeDoubleClick;
             _tree.MouseDown += OnTreeMouseDown;
             _tree.MouseMove += OnTreeMouseMove;
@@ -268,7 +303,7 @@ namespace ElevationScale.UI
             string currentSelectedName = _tree.SelectedNode?.Name;
             _tree.BeginUpdate();
             _tree.Nodes.Clear();
-            var root = _tree.Nodes.Add("root", "高程标尺样式");
+            var root = _tree.Nodes.Add("root", "高程标尺定义");
             var vis = _m.Filter(query);
             foreach (var kv in vis)
             {
@@ -300,6 +335,7 @@ namespace ElevationScale.UI
             {
                 var found = _tree.Nodes.Find(currentSelectedName, true);
                 if (found.Length > 0) _tree.SelectedNode = found[0];
+                else if (_mode == Mode.Normal) ShowSelectedNode();
             }
         }
 
@@ -371,6 +407,7 @@ namespace ElevationScale.UI
         void ShowSelectedNode()
         {
             if (_mode == Mode.ConstructAdjust) return;
+            _notice.Text = "";
             if (_multiIds.Count > 1)
             {
                 _params.Clear();
@@ -384,12 +421,13 @@ namespace ElevationScale.UI
             var tag = _tree.SelectedNode?.Tag;
             if (tag is int style)
             {
-                string suggested = _m.SuggestSecondaryName(style);
+                string suggested = _draftNames.TryGetValue(style, out var draft) ? draft : _m.SuggestSecondaryName(style);
                 _params.Bind(_m.Secondary[style], nameEditable: !_m.ReadOnly, overrideName: suggested);
                 if (_m.ReadOnly) _params.Enabled = false;
                 _action.Text = "新建";
                 _action.Enabled = !_m.ReadOnly;
-                _preview.Show(_params.Current, 1.0, _params.HasParseError);
+                RefreshPreview();
+                if (InputError() is string issue) { _action.Enabled = false; ReportStatus(issue); }
             }
             else if (tag is RulerDefinition d)
             {
@@ -400,7 +438,7 @@ namespace ElevationScale.UI
                 if (_m.ReadOnly) _params.Enabled = false;
                 _action.Text = "保存";
                 _action.Enabled = !_m.ReadOnly;
-                _preview.Show(_params.Current, 1.0, _params.HasParseError);
+                RefreshPreview();
             }
             else
             {
@@ -412,20 +450,35 @@ namespace ElevationScale.UI
             }
         }
 
+        void RefreshPreview()
+        {
+            _preview.Show(_params.Current, _previewK, _params.HasParseError);
+            if (_notice.Text.Length == 0)
+            {
+                _notice.ForeColor = SystemColors.GrayText;
+                _notice.Text = _preview.TypefaceDescription;
+            }
+        }
+
         void OnParamsChanged()
         {
+            _notice.Text = "";
+            string error = InputError();
+            _action.Enabled = error == null && (_mode == Mode.ConstructAdjust || !_m.ReadOnly);
             if (_mode == Mode.ConstructAdjust)
             {
-                _preview.Show(EditedDefinition, _previewK, _params.HasParseError);
+                RefreshPreview();
+                if (error != null) ReportStatus(error);
                 if (EditedDefinition != null && EditedDefinition.StyleNo != 1 && EditedDefinition.LeftWidth == 0 && EditedDefinition.RightWidth == 0)
                     ReportStatus("V-160");
                 return;
             }
 
             var tag = _tree.SelectedNode?.Tag;
+            if (tag is int category) _draftNames[category] = _params.NameText;
             if (tag is RulerDefinition d)
             {
-                if (_params.NameText != d.Name)
+                if (_params.NameText != d.Name && error == null)
                 {
                     var err = _m.Rename(d.DefinitionId, _params.NameText);
                     if (err != null) ReportStatus(err);
@@ -434,13 +487,31 @@ namespace ElevationScale.UI
                 if (_tree.SelectedNode != null)
                     _tree.SelectedNode.Text = "*" + d.Name;
             }
-            if (_params.Current != null && _params.Current.StyleNo != 1 && _params.Current.LeftWidth == 0 && _params.Current.RightWidth == 0)
-                ReportStatus("V-160");
-            _preview.Show(_params.Current, 1.0, _params.HasParseError);
+            RefreshPreview();
+            if (error != null) ReportStatus(error);
+        }
+
+        string InputError()
+        {
+            var d = _params.Current;
+            if (d == null) return null;
+            if (_mode == Mode.Normal)
+            {
+                var nameError = _m.CheckName(d.StyleNo, _params.NameText, d.DefinitionId);
+                if (nameError != null) return nameError;
+            }
+            var check = d.Clone();
+            check.Name = "preview";
+            var issue = DefinitionValidator.Validate(check).FirstOrDefault();
+            if (issue?.Code == "V-160") return issue.Code;
+            if (issue != null) return issue.Field + "：" + issue.Message;
+            return _params.HasParseError ? "请输入有效的数值或从列表选择文字样式。" : null;
         }
 
         public bool ExecutePrimaryAction()
         {
+            var inputError = InputError();
+            if (inputError != null) { ReportStatus(inputError); return false; }
             if (_mode == Mode.ConstructAdjust)
             {
                 if (_params.HasParseError) { ReportStatus("T1-PAR"); return false; }
@@ -463,6 +534,8 @@ namespace ElevationScale.UI
             {
                 var (created, err) = _m.New(style, _params.NameText);
                 if (err != null) { ReportStatus(err); return false; }
+                _draftNames.Remove(style);
+                if (_search.TextLength > 0) _search.Clear();
                 Rebuild();
                 var node = _tree.Nodes.Find(created.DefinitionId, true).FirstOrDefault();
                 if (node != null)
@@ -665,6 +738,8 @@ namespace ElevationScale.UI
             if (choice == DialogResult.Cancel) return false;
             if (choice == DialogResult.Yes)
             {
+                if (_tree.SelectedNode?.Tag is RulerDefinition && InputError() is string issue)
+                { ReportStatus(issue); return false; }
                 var err = _m.Save();
                 if (err != null) { ReportStatus(err); return false; }
                 Rebuild();
@@ -725,6 +800,8 @@ namespace ElevationScale.UI
             }
             else if (choice == DialogResult.Yes)
             {
+                if (_tree.SelectedNode?.Tag is RulerDefinition && InputError() is string issue)
+                { ReportStatus(issue); e.Cancel = true; return; }
                 var err = _m.Save();
                 if (err != null)
                 {
@@ -752,6 +829,8 @@ namespace ElevationScale.UI
                     ["分类"] = DefinitionLibrary.CategoryNames[(_params.Current?.StyleNo ?? 1) - 1]
                 })
                 : Messages.All.ContainsKey(codeOrText) ? Messages.Format(codeOrText) : codeOrText;
+            _notice.ForeColor = Color.Firebrick;
+            _notice.Text = msg;
             _statusSink?.Invoke(msg);
         }
 
