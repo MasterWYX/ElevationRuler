@@ -58,6 +58,7 @@ namespace ElevationScale.UI
         readonly Dictionary<int, string> _draftNames = new Dictionary<int, string>();
         string _anchorId;
         HashSet<string> _expandedBeforeSearch;
+        string _filteredSelection;
         readonly Timer _longPressTimer = new Timer { Interval = 550 };
         TreeNode _longPressCandidate;
         Point _mouseDownPt;
@@ -301,6 +302,9 @@ namespace ElevationScale.UI
                 : new HashSet<string>(StringComparer.Ordinal);
 
             string currentSelectedName = _tree.SelectedNode?.Name;
+            if (string.IsNullOrEmpty(currentSelectedName) || currentSelectedName == "empty")
+                currentSelectedName = _filteredSelection;
+            _filteredSelection = null;
             _tree.BeginUpdate();
             _tree.Nodes.Clear();
             var root = _tree.Nodes.Add("root", "高程标尺定义");
@@ -335,7 +339,11 @@ namespace ElevationScale.UI
             {
                 var found = _tree.Nodes.Find(currentSelectedName, true);
                 if (found.Length > 0) _tree.SelectedNode = found[0];
-                else if (_mode == Mode.Normal) ShowSelectedNode();
+                else if (_mode == Mode.Normal)
+                {
+                    if (query.Length > 0) _filteredSelection = currentSelectedName;
+                    ShowSelectedNode();
+                }
             }
         }
 

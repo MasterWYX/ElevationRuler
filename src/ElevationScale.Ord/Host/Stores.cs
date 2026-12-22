@@ -414,8 +414,14 @@ namespace ElevationScale.Ord.Host
             };
             if (font != null && (font.FontType != DgnFontType.TrueType || !HasWindowsFont(font.Name)))
             {
-                face.Strokes = ReadStrokes(font);
-                face.Outline = font.IsOutlineFont;
+                if (ConfigurationManager.IsVariableDefined("MS_FONTPATH"))
+                    face.FontFile = ElevationScale.UI.PreviewTypeface.FindFontFile(font.Name,
+                        ConfigurationManager.GetVariable("MS_FONTPATH"));
+                if (face.FontFile == null)
+                {
+                    face.Strokes = ReadStrokes(font);
+                    face.Outline = font.IsOutlineFont;
+                }
             }
             return face;
         }

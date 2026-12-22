@@ -11,6 +11,34 @@ using Xunit;
 public class Tool1ManagerWinFormsTests
 {
     [Fact]
+    public void WorkspaceTrueTypeUsesPrivateFamilyAndRestoresAfterSwitch()
+    {
+        var folder = System.Environment.GetFolderPath(System.Environment.SpecialFolder.Fonts);
+        var file = PreviewTypeface.FindFontFile("Arial", ";\"" + folder + "\";");
+        Assert.NotNull(file);
+        Assert.Null(PreviewTypeface.FindFontFile(@"..\Arial", folder));
+        var warnings = new List<string>();
+        using (var box = new PreviewBox { Size = new Size(181, 180), ReportStyleIssue = warnings.Add,
+            ResolveTypeface = key => new PreviewTypeface { Family = key, FontFile = key == "Arial" ? file : null } })
+        {
+            int[] Pixels(string style)
+            {
+                box.Show(new RulerDefinition { TextStyle = style });
+                using (var bmp = new Bitmap(box.Width, box.Height))
+                {
+                    box.DrawToBitmap(bmp, box.ClientRectangle);
+                    return Enumerable.Range(0, bmp.Width * bmp.Height)
+                        .Select(i => bmp.GetPixel(i % bmp.Width, i / bmp.Width).ToArgb()).ToArray();
+                }
+            }
+            var first = Pixels("Arial");
+            Assert.False(first.SequenceEqual(Pixels("Times New Roman")));
+            Assert.True(first.SequenceEqual(Pixels("Arial")));
+            Assert.Empty(warnings);
+        }
+    }
+
+    [Fact]
     public void InvalidDraftNeverOverwritesDisabledValuesOrRoundsOtherFields()
     {
         using (var panel = new ParamPanel(textStyles: new[] {
@@ -53,6 +81,12 @@ public class Tool1ManagerWinFormsTests
             panel.NameBox.Text = "桥/梁";
             Assert.False(form.ExecutePrimaryAction());
             panel.NameBox.Text = "新桥";
+            form.SearchBox.Text = "1M";
+            form.SearchBox.Text = "zzNoMatch";
+            Assert.True(form.HasNoSearchMatch);
+            form.SearchBox.Clear();
+            Assert.Equal("cat1", form.StructureTree.SelectedNode.Name);
+            Assert.Equal("新桥", panel.NameText);
             foreach (var bad in new[] { "NaN", "abc", "0", "0.3", "-1" })
             {
                 panel.StepBox.Text = bad;

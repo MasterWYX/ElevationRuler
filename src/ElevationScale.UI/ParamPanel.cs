@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using ElevationScale.Core;
@@ -316,6 +318,24 @@ namespace ElevationScale.UI
     public sealed class PreviewTypeface
     {
         public string Family;
+        public string FontFile;
+
+        public static string FindFontFile(string family, string searchPath)
+        {
+            if (string.IsNullOrWhiteSpace(family) || family.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                return null;
+            foreach (var entry in (searchPath ?? "").Split(';'))
+            {
+                string folder = entry.Trim().Trim('"');
+                if (folder.Length == 0 || !Path.IsPathRooted(folder)) continue;
+                foreach (var name in new[] { family, family.Replace(" ", "") }.Distinct())
+                {
+                    string file = Path.Combine(folder, name + ".ttf");
+                    if (File.Exists(file)) return file;
+                }
+            }
+            return null;
+        }
         public FontStyle Style;
         public bool Overline;
         public string Warning;
@@ -335,6 +355,11 @@ namespace ElevationScale.UI
         double _k = 1.0;
         string _styleKey;
         PreviewTypeface _face;
+        PrivateFontCollection _privateFonts;
+
+        FontFamily OpenFamily() => _privateFonts == null
+            ? new FontFamily(_face.Family ?? Font.Name)
+            : new FontFamily(_face.Family, _privateFonts);
         List<Member> _members;
         GraphicsPath _labels;
         double _left, _right, _top, _bottom;
@@ -348,7 +373,12 @@ namespace ElevationScale.UI
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) ClearGeometry();
+            if (disposing)
+            {
+                ClearGeometry();
+                _privateFonts?.Dispose();
+                _privateFonts = null;
+            }
             base.Dispose(disposing);
         }
         public Func<string, PreviewTypeface> ResolveTypeface { get; set; }
@@ -440,19 +470,29 @@ namespace ElevationScale.UI
             if (_d != null && _d.Labels != SideOption.None && (_face == null || _styleKey != _d.TextStyle))
             {
                 _styleKey = _d.TextStyle;
+                _privateFonts?.Dispose();
+                _privateFonts = null;
                 try
                 {
                     _face = ResolveTypeface?.Invoke(_styleKey) ?? new PreviewTypeface { Family = Font.Name };
+                    if (_face.FontFile != null)
+                    {
+                        _privateFonts = new PrivateFontCollection();
+                        _privateFonts.AddFontFile(_face.FontFile);
+                    }
                     if (_face.Strokes == null)
                     {
-                        using (var family = new FontFamily(_face.Family ?? Font.Name))
+                        using (var family = OpenFamily())
                         using (var test = new Font(family, 12, _face.Style, GraphicsUnit.Pixel))
                             _face.Family = test.Name;
                     }
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
+                    ex is IOException || ex is UnauthorizedAccessException ||
                     ex is System.Runtime.InteropServices.ExternalException)
                 {
+                    _privateFonts?.Dispose();
+                    _privateFonts = null;
                     _face = new PreviewTypeface { Family = Font.Name, Style = Font.Style,
                         Warning = $"文字样式“{_styleKey}”仅作近似预览：{ex.Message}" };
                 }
@@ -505,9 +545,7 @@ namespace ElevationScale.UI
                 native = null;
                 ReportStyleIssue?.Invoke($"“{_face.Family}”缺少标注字形，使用系统字体近似预览。");
             }
-            using (var font = new Font(_face?.Strokes == null ? _face?.Family ?? Font.Name : Font.Name, 100,
-                _face?.Style ?? FontStyle.Regular, GraphicsUnit.Pixel))
-            using (var family = font.FontFamily)
+            using (var family = _face == null || _face.Strokes != null ? new FontFamily(Font.Name) : OpenFamily())
             using (var format = StringFormat.GenericTypographic)
             {
                 double left = 0, right = 0, top = -len, bottom = 0;
@@ -522,7 +560,7 @@ namespace ElevationScale.UI
                     using (var glyphs = new GraphicsPath())
                     {
                         if (native != null) AddNativeText(glyphs, m.Text, _face);
-                        else glyphs.AddString(m.Text, family, (int)font.Style, 100, PointF.Empty, format);
+                        else glyphs.AddString(m.Text, family, (int)_face.Style, 100, PointF.Empty, format);
                         var box = glyphs.GetBounds();
                         if (_face.Overline) glyphs.AddRectangle(new RectangleF(box.Left, box.Top - 5, box.Width, 3));
                         box = glyphs.GetBounds();
