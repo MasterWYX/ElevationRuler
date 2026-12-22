@@ -476,7 +476,7 @@ namespace ElevationScale.UI
 
             var tag = _tree.SelectedNode?.Tag;
             if (tag is int category) _draftNames[category] = _params.NameText;
-            if (tag is RulerDefinition d)
+            if (tag is RulerDefinition d && !_params.HasParseError)
             {
                 if (_params.NameText != d.Name && error == null)
                 {
@@ -495,6 +495,7 @@ namespace ElevationScale.UI
         {
             var d = _params.Current;
             if (d == null) return null;
+            if (_params.InputIssue != null) return _params.InputIssue;
             if (_mode == Mode.Normal)
             {
                 var nameError = _m.CheckName(d.StyleNo, _params.NameText, d.DefinitionId);

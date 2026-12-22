@@ -11,6 +11,31 @@ using Xunit;
 public class Tool1ManagerWinFormsTests
 {
     [Fact]
+    public void InvalidDraftNeverOverwritesDisabledValuesOrRoundsOtherFields()
+    {
+        using (var panel = new ParamPanel(textStyles: new[] {
+            new TextStyleOption { StyleName = "A" }, new TextStyleOption { StyleName = "B" } }))
+        {
+            var d = new RulerDefinition { TextStyle = "A", LeftWidth = 0.0123456, TextHeightMm = 300.125 };
+            panel.Bind(d, true);
+            panel.TextStyleCombo.SelectedIndex = 1;
+            Assert.Equal("B", d.TextStyle);
+            Assert.Equal(0.0123456, d.LeftWidth);
+            Assert.Equal(300.125, d.TextHeightMm);
+            panel.LeftTickLenBox.Text = "abc";
+            Assert.Contains("左侧刻度线长度", panel.InputIssue);
+            panel.TicksCombo.SelectedIndex = (int)SideOption.None;
+            Assert.False(panel.HasParseError);
+            Assert.Equal(0.01, d.LeftTickLength);
+            panel.TicksCombo.SelectedIndex = (int)SideOption.Left;
+            Assert.True(panel.HasParseError);
+            panel.LeftTickLenBox.Text = "0.025";
+            Assert.False(panel.HasParseError);
+            Assert.Equal(0.025, d.LeftTickLength);
+        }
+    }
+
+    [Fact]
     public void CompactSectionsValidateDraftAndRefreshBeforeCreating()
     {
         var messages = new List<string>();

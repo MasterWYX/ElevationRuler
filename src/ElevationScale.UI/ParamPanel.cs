@@ -44,6 +44,7 @@ namespace ElevationScale.UI
         readonly Dictionary<string, string> _displayToStoredStyle = new Dictionary<string, string>(StringComparer.Ordinal);
         bool _binding;
         bool _parseInvalid;
+        public string InputIssue { get; private set; }
 
         public TemplateTreePicker TemplatePicker => _tpl;
         public ComboBox TextStyleCombo => _tstyle;
@@ -106,7 +107,9 @@ namespace ElevationScale.UI
             _labels.SelectedIndexChanged += (s, e) =>
             {
                 if (_binding || Current == null) return;
-                _just.SelectedIndex = (int)DefinitionValidator.DefaultJustFor((SideOption)_labels.SelectedIndex, (TextJust)_just.SelectedIndex);
+                _binding = true;
+                try { _just.SelectedIndex = (int)DefinitionValidator.DefaultJustFor((SideOption)_labels.SelectedIndex, (TextJust)_just.SelectedIndex); }
+                finally { _binding = false; }
                 PullAndNotify();
             };
 
@@ -189,21 +192,22 @@ namespace ElevationScale.UI
             if (d == null) { Clear(); return; }
             _binding = true;
             _parseInvalid = false;
+            InputIssue = null;
             Enabled = true;
             Current = d;
             _name.Text = overrideName ?? d.Name ?? "";
             _name.Enabled = nameEditable;
-            _step.Text = d.ElevationStep.ToString("0.##", CultureInfo.InvariantCulture);
-            _lw.Text = d.LeftWidth.ToString("0.###", CultureInfo.InvariantCulture);
-            _rw.Text = d.RightWidth.ToString("0.###", CultureInfo.InvariantCulture);
+            _step.Text = d.ElevationStep.ToString("R", CultureInfo.InvariantCulture);
+            _lw.Text = d.LeftWidth.ToString("R", CultureInfo.InvariantCulture);
+            _rw.Text = d.RightWidth.ToString("R", CultureInfo.InvariantCulture);
             _tpl.SelectedPath = d.ElementTemplate ?? "";
             _ticks.SelectedIndex = (int)d.Ticks;
             _tm.Text = d.TickMultiple.ToString(CultureInfo.InvariantCulture);
-            _ltl.Text = d.LeftTickLength.ToString("0.###", CultureInfo.InvariantCulture);
-            _rtl.Text = d.RightTickLength.ToString("0.###", CultureInfo.InvariantCulture);
+            _ltl.Text = d.LeftTickLength.ToString("R", CultureInfo.InvariantCulture);
+            _rtl.Text = d.RightTickLength.ToString("R", CultureInfo.InvariantCulture);
             _labels.SelectedIndex = (int)d.Labels;
             _lm.Text = d.LabelMultiple.ToString(CultureInfo.InvariantCulture);
-            _dist.Text = d.LabelDistance.ToString("0.###", CultureInfo.InvariantCulture);
+            _dist.Text = d.LabelDistance.ToString("R", CultureInfo.InvariantCulture);
             _dec.SelectedIndex = Math.Max(0, Math.Min(3, d.Decimals));
 
             var matchDisp = _displayToStoredStyle.FirstOrDefault(kv => string.Equals(kv.Value, d.TextStyle ?? "", StringComparison.OrdinalIgnoreCase)).Key;
@@ -214,7 +218,7 @@ namespace ElevationScale.UI
                 _tstyle.Items.Add(matchDisp);
             }
             _tstyle.SelectedItem = matchDisp;
-            _th.Text = d.TextHeightMm.ToString("0.#", CultureInfo.InvariantCulture);
+            _th.Text = d.TextHeightMm.ToString("R", CultureInfo.InvariantCulture);
             _just.SelectedIndex = (int)d.Justification;
             _binding = false;
             ApplyGreyRules();
@@ -224,6 +228,8 @@ namespace ElevationScale.UI
         {
             _binding = true;
             Current = null;
+            InputIssue = null;
+            _parseInvalid = false;
             _name.Text = "";
             _binding = false;
             Enabled = false;
@@ -231,8 +237,8 @@ namespace ElevationScale.UI
 
         void PullAndNotify()
         {
-            var d = Current;
-            if (d == null) return;
+            if (Current == null) return;
+            var d = Current.Clone();
             bool bad = false;
 
             d.ElevationStep = ParseDouble(_step.Text, -1, ref bad);
@@ -254,7 +260,27 @@ namespace ElevationScale.UI
             if (_th.Enabled) d.TextHeightMm = ParseDouble(_th.Text, -1, ref bad);
             if (_just.Enabled && _just.SelectedIndex >= 0) d.Justification = (TextJust)_just.SelectedIndex;
 
-            _parseInvalid = bad;
+            var issue = DefinitionValidator.Validate(d).FirstOrDefault(x => x.Field != "标尺名称");
+            _parseInvalid = bad || issue != null;
+            InputIssue = issue == null ? null : issue.Code == "V-160" ? issue.Code : issue.Field + "：" + issue.Message;
+            if (!_parseInvalid)
+            {
+                Current.ElevationStep = d.ElevationStep;
+                Current.LeftWidth = d.LeftWidth;
+                Current.RightWidth = d.RightWidth;
+                Current.ElementTemplate = d.ElementTemplate;
+                Current.Ticks = d.Ticks;
+                Current.TickMultiple = d.TickMultiple;
+                Current.LeftTickLength = d.LeftTickLength;
+                Current.RightTickLength = d.RightTickLength;
+                Current.Labels = d.Labels;
+                Current.LabelMultiple = d.LabelMultiple;
+                Current.LabelDistance = d.LabelDistance;
+                Current.Decimals = d.Decimals;
+                Current.TextStyle = d.TextStyle;
+                Current.TextHeightMm = d.TextHeightMm;
+                Current.Justification = d.Justification;
+            }
             Changed?.Invoke();
         }
 

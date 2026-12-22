@@ -54,6 +54,18 @@ public class Tool1ManagerTests
     }
 
     [Fact]
+    public void RejectNonFiniteAndNearZeroInputsBeforePreview()
+    {
+        foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            var d = new RulerDefinition { ElevationStep = invalid, LeftWidth = invalid, LeftTickLength = invalid,
+                LabelDistance = invalid, TextHeightMm = invalid };
+            Assert.Equal(5, DefinitionValidator.Validate(d).Count);
+        }
+        Assert.NotEmpty(DefinitionValidator.Validate(new RulerDefinition { ElevationStep = 1e-15 }));
+    }
+
+    [Fact]
     public void TC_T1_06_SecondarySuggestedNames_IncrementWithoutStacking()
     {
         int seq = 0;

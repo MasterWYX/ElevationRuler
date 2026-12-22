@@ -42,29 +42,31 @@ namespace ElevationScale.Core
     /// <summary>T1-PAR / T1-10 / T1-11 校验：灰显字段保留原值、不参与本次校验（T1-10）。元素模板可为空（T1-14）。</summary>
     public static class DefinitionValidator
     {
+        static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
         public static List<ValidationIssue> Validate(RulerDefinition d)
         {
             var r = new List<ValidationIssue>();
             if (!Naming.IsValidName(d.Name)) r.Add(new ValidationIssue("标尺名称", "V-102", "名称不合规"));
             if (d.StyleNo < 1 || d.StyleNo > 5) r.Add(new ValidationIssue("分类", "SG-00", "样式编号须为 1～5"));
             double q = d.ElevationStep / 0.5;
-            if (d.ElevationStep <= 0 || Math.Abs(q - Math.Round(q)) > 1e-9)
+            if (!Finite(q) || q < 1 || Math.Abs(q - Math.Round(q)) > 1e-9)
                 r.Add(new ValidationIssue("高程增量", "T1-PAR", "须为 0.5 的正整数倍"));
-            if (d.LeftWidth < 0 || d.RightWidth < 0) r.Add(new ValidationIssue("标尺宽度", "T1-PAR", "须 ≥ 0"));
+            if (!Finite(d.LeftWidth) || !Finite(d.RightWidth) || d.LeftWidth < 0 || d.RightWidth < 0) r.Add(new ValidationIssue("标尺宽度", "T1-PAR", "须为 ≥ 0 的有限数字"));
             if (d.StyleNo != 1 && d.LeftWidth == 0 && d.RightWidth == 0)
                 r.Add(new ValidationIssue("标尺宽度", "V-160", "样式02～05 的左右标尺宽度不能同时为 0"));
             if (d.Ticks != SideOption.None)
             {
                 if (d.TickMultiple < 1) r.Add(new ValidationIssue("按高程增量倍数创建", "T1-PAR", "须为正整数"));
-                if (d.Ticks != SideOption.Right && d.LeftTickLength <= 0) r.Add(new ValidationIssue("左侧刻度线长度", "T1-PAR", "须 > 0"));
-                if (d.Ticks != SideOption.Left && d.RightTickLength <= 0) r.Add(new ValidationIssue("右侧刻度线长度", "T1-PAR", "须 > 0"));
+                if (d.Ticks != SideOption.Right && (!Finite(d.LeftTickLength) || d.LeftTickLength <= 0)) r.Add(new ValidationIssue("左侧刻度线长度", "T1-PAR", "须 > 0"));
+                if (d.Ticks != SideOption.Left && (!Finite(d.RightTickLength) || d.RightTickLength <= 0)) r.Add(new ValidationIssue("右侧刻度线长度", "T1-PAR", "须 > 0"));
             }
             if (d.Labels != SideOption.None)
             {
                 if (d.LabelMultiple < 1) r.Add(new ValidationIssue("按高程增量倍数标注", "T1-PAR", "须为正整数"));
-                if (d.LabelDistance < 0) r.Add(new ValidationIssue("距标尺中线距离", "T1-PAR", "须 ≥ 0"));
+                if (!Finite(d.LabelDistance) || d.LabelDistance < 0) r.Add(new ValidationIssue("距标尺中线距离", "T1-PAR", "须 ≥ 0"));
                 if (d.Decimals < 0 || d.Decimals > 3) r.Add(new ValidationIssue("小数位数", "T1-PAR", "须为 0～3 的整数"));
-                if (d.TextHeightMm <= 0) r.Add(new ValidationIssue("文字高度", "T1-PAR", "须 > 0"));
+                if (!Finite(d.TextHeightMm) || d.TextHeightMm <= 0) r.Add(new ValidationIssue("文字高度", "T1-PAR", "须 > 0"));
             }
             return r;
         }
