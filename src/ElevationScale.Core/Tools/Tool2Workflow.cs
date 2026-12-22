@@ -88,8 +88,10 @@ namespace ElevationScale.Core.Tools
         public double VerticalScale { get; set; } = FirstUseDefaults.VerticalScale;
         public double Offset { get; set; } = FirstUseDefaults.Offset;
         public bool KeepOriginal { get; set; } = FirstUseDefaults.Tool2KeepOriginal;
-        public string LayerFilter { get; set; } = "";
+        /// <summary>用户明确选择的图层；空字符串表示采用当前活动图层（LY-08）。</summary>
         public string SelectedLayer { get; set; } = "";
+        public string ActiveLayer { get; set; } = "";
+        public string EffectiveLayer => string.IsNullOrEmpty(SelectedLayer) ? ActiveLayer ?? "" : SelectedLayer;
 
         public string Stage { get; private set; } = "SEL";
         public Axis? LockedAxis { get; private set; }
@@ -116,12 +118,11 @@ namespace ElevationScale.Core.Tools
         public List<string> AvailableLayers(IReadOnlyList<ModelDescriptor> models, Func<string, IEnumerable<string>> layersInModelWithRefs)
         {
             var eff = EffectiveTargetModels(models).Where(m => m == _host.ActiveModel || _host.UorMeters(m) <= 0.005 + 1e-12);
-            var all = eff.SelectMany(m => layersInModelWithRefs(m) ?? Enumerable.Empty<string>())
+            return eff.SelectMany(m => layersInModelWithRefs(m) ?? Enumerable.Empty<string>())
                          .Where(s => !string.IsNullOrEmpty(s))
                          .Distinct(StringComparer.OrdinalIgnoreCase)
                          .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
                          .ToList();
-            return ListFilter.Visible(all, LayerFilter, string.IsNullOrEmpty(SelectedLayer) ? Array.Empty<string>() : new[] { SelectedLayer });
         }
 
         public List<string> EffectiveTargetModels(IReadOnlyList<ModelDescriptor> allModels)
@@ -217,17 +218,18 @@ namespace ElevationScale.Core.Tools
             }
             else if (mode == ConvertModeKind.ByLayer)
             {
-                if (string.IsNullOrEmpty(SelectedLayer))
+                if (string.IsNullOrEmpty(EffectiveLayer))
                 {
                     _host.Status(Messages.Format("V-06"));
                     return;
                 }
                 var effSet = new HashSet<string>(EffectiveTargetModels(allModels), StringComparer.Ordinal);
-                foreach (var c in incoming.Where(x => effSet.Contains(x.TargetModel) && !x.IsRulerMember && string.Equals(x.LayerName, SelectedLayer, StringComparison.OrdinalIgnoreCase)))
+                foreach (var c in incoming.Where(x => effSet.Contains(x.TargetModel) && !x.IsRulerMember && string.Equals(x.LayerName, EffectiveLayer, StringComparison.OrdinalIgnoreCase)))
                 {
                     EvaluateCandidate(c);
                     _candidates.Add(c);
                 }
+                if (_candidates.Count == 0) _host.Status(Messages.Format("V-06"));
             }
             else if (mode == ConvertModeKind.BySelectionLayers)
             {
@@ -590,7 +592,7 @@ namespace ElevationScale.Core.Tools
                 foreach (var snap in latestVisibleSnapshot)
                 {
                     if (snap == null || snap.IsRulerMember || !effSet.Contains(snap.TargetModel)) continue;
-                    if (Mode == ConvertModeKind.ByLayer && !string.Equals(snap.LayerName, SelectedLayer, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Mode == ConvertModeKind.ByLayer && !string.Equals(snap.LayerName, EffectiveLayer, StringComparison.OrdinalIgnoreCase)) continue;
                     if (Mode == ConvertModeKind.BySelectionLayers && !_selectionModeLayers.Contains(snap.LayerName)) continue;
                     if (_candidates.Any(x => x.CandidateKey == snap.CandidateKey)) continue;
                     EvaluateCandidate(snap);

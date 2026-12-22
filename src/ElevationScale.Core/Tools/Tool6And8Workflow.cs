@@ -8,7 +8,7 @@ namespace ElevationScale.Core.Tools
 {
     /// <summary>
     /// Tool 6 删除高程标尺（第 10 章 T6-01～T6-17、V-130～V-137）与 Tool 8 打散高程标尺（第 11 章 T8-00～T8-08、V-140～V-146）：
-    /// - 严格区分 Tool 6（含保留标尺中心线、元素模板过滤器、元素模板）与 Tool 8（无此三项，T8-02）；
+    /// - 严格区分 Tool 6（含保留标尺中心线、元素模板）与 Tool 8（无此两项，T8-02）；
     /// - 所有高程标尺范围启动时先进入 RANGE 确认阶段，绝不启动直弹确认框（FLOW-ALL-09）；
     /// - 仅有结构不完整标尺且未勾选复选框时仍允许左键弹出确认框，确认按钮灰显，用户可勾选后即时生效（FLOW-ALL-10）。
     /// </summary>
@@ -26,7 +26,6 @@ namespace ElevationScale.Core.Tools
 
         // 仅 Tool 6 拥有以下三项（T6-13～16，T8-02 明确不设）
         public bool KeepCenterline { get; set; } = FirstUseDefaults.Tool6KeepCenterline;
-        public string CenterlineTemplateFilter { get; set; } = "";
         public string CenterlineTemplate { get; set; } = FirstUseDefaults.ElementTemplate;
 
         public bool ShowsModelSelection => Scope != RangeScopeKind.Selection;

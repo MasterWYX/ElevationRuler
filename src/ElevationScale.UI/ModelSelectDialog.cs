@@ -42,7 +42,9 @@ namespace ElevationScale.UI
             _state = state ?? throw new ArgumentNullException(nameof(state));
             _statusSink = statusSink;
 
-            Text = "Model选择";
+            Text = ToolSettingsPanel.ModelRowText;
+            KeyPreview = true; // 勾选即时生效，Esc 等同于关闭窗口
+            KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = SystemFonts.MessageBoxFont;
             FormBorderStyle = FormBorderStyle.FixedToolWindow;

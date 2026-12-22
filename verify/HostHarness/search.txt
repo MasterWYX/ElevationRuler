@@ -1,0 +1,119 @@
+﻿# 四类条目的模糊搜索：真实鼠标展开、真实键盘输入；核对过滤器已删除、未选时取当前设置
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -5 -10 95 40
+grid 4
+wait 500
+front
+wait 1500
+keyin ELEVSCALE LINE
+wait 1200
+combo 按图层
+wait 800
+forms
+state
+pick 图层
+wait 500
+picker
+screen C:\Users\WYX\AppData\Local\Temp\ERH\s_layer.png
+type def
+wait 300
+picker
+type {Enter}
+wait 500
+picker
+state
+pick 图层
+wait 400
+type zzz
+wait 200
+picker
+type {Enter}
+wait 200
+picker
+type {Escape}
+wait 400
+picker
+state
+layerbench
+shot HostToolSettings C:\Users\WYX\AppData\Local\Temp\ERH\s_line.png
+click 模型选择
+wait 900
+shot ModelSelect C:\Users\WYX\AppData\Local\Temp\ERH\s_model.png
+screen C:\Users\WYX\AppData\Local\Temp\ERH\s_modelscreen.png
+type {Escape}
+wait 600
+state
+pick 高程标尺定义
+wait 400
+picker
+type 05a0
+wait 300
+picker
+screen C:\Users\WYX\AppData\Local\Temp\ERH\s_def.png
+type {Enter}
+wait 400
+picker
+keyin ELEVSCALE DELETE
+wait 1200
+forms
+pick 元素模板
+wait 700
+picker
+pickbench road cl
+wait 200
+pick 元素模板
+wait 200
+pick 元素模板
+wait 700
+type road cl
+wait 500
+picker
+screen C:\Users\WYX\AppData\Local\Temp\ERH\s_tpl.png
+type {Down}{Down}
+wait 200
+picker
+type {Escape}
+wait 300
+picker
+state
+keyin ELEVSCALE ORTHO
+wait 1200
+forms
+keyin ELEVSCALE REPLACE
+wait 1200
+pick 高程标尺定义
+wait 400
+type 03
+wait 300
+picker
+type {Escape}
+wait 300
+picker
+state
+keyin ELEVSCALE MANAGER
+wait 2500
+pick 文字样式
+wait 500
+picker
+pickbench arial3.5
+wait 200
+pick 文字样式
+wait 200
+pick 文字样式
+wait 700
+type arial3.5
+wait 300
+picker
+screen C:\Users\WYX\AppData\Local\Temp\ERH\s_style.png
+type {Escape}
+wait 300
+pick 元素模板
+wait 700
+type 中心线
+wait 400
+picker
+type {Escape}
+wait 300
+picker
+shot ManagerForm C:\Users\WYX\AppData\Local\Temp\ERH\s_manager.png

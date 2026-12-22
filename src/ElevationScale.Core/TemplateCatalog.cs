@@ -50,7 +50,6 @@ namespace ElevationScale.Core
     {
         public const string Empty = "";
         public const string ActiveStyleText = "激活样式";
-        public const string InheritSourceText = "不使用模板（继承源元素）";    // Tool 7（13.7）
 
         public static List<string> Distinct(IEnumerable<string> fullPaths)
         {
@@ -224,23 +223,6 @@ namespace ElevationScale.Core
             if (string.IsNullOrEmpty(stored)) return ("", "");
             int idx = stored.IndexOf(':');
             return idx > 0 ? (stored.Substring(0, idx), stored.Substring(idx + 1)) : ("", stored);
-        }
-    }
-
-    /// <summary>LY / 13.3 / T6-15：过滤器只过滤列表，列表始终包含当前已选项；过滤结果为空时仍显示已选项名称。</summary>
-    public static class ListFilter
-    {
-        public static List<string> Visible(IEnumerable<string> all, string filter, IEnumerable<string> selected)
-        {
-            var sel = new HashSet<string>(selected ?? new string[0], StringComparer.Ordinal);
-            var r = new List<string>();
-            foreach (var x in all ?? Enumerable.Empty<string>())
-                if (sel.Contains(x) || string.IsNullOrEmpty(filter) || x.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
-                    r.Add(x);
-            foreach (var s in sel)
-                if (!r.Contains(s) && !string.IsNullOrEmpty(s))
-                    r.Insert(0, s);
-            return r;
         }
     }
 }

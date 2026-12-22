@@ -282,13 +282,14 @@ namespace ElevationScale.Core.Library
             return string.Join(Environment.NewLine, lines);
         }
 
-        /// <summary>T1-05-D：按三级名称包含匹配（忽略大小写）；返回各分类可见的三级定义。空串返回全部。</summary>
+        /// <summary>T1-05-D：按三级名称模糊匹配（SRCH-01）；返回各分类可见的三级定义。空串返回全部。</summary>
         public Dictionary<int, List<RulerDefinition>> Filter(string text)
         {
             var r = new Dictionary<int, List<RulerDefinition>>();
+            var found = new HashSet<RulerDefinition>(FuzzySearch.Filter(Enumerable.Range(1, 5).SelectMany(In), d => d.Name, text));
             for (int s = 1; s <= 5; s++)
             {
-                var list = In(s).Where(d => string.IsNullOrEmpty(text) || d.Name.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                var list = In(s).Where(found.Contains).ToList();
                 if (string.IsNullOrEmpty(text) || list.Count > 0) r[s] = list;
             }
             return r;

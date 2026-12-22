@@ -467,11 +467,15 @@ namespace ElevationScale.Ord.Host
             public void Dispose() => _setter.Dispose();
         }
 
-        public static void Apply(Element el)
+        public static void Apply(Element el) => Apply(el, false);
+
+        /// <param name="entireElement">复合图元须同时作用于全部子图元。</param>
+        public static void Apply(Element el, bool entireElement)
         {
             if (el == null) return;
             using (var setter = new ElementPropertiesSetter())
             {
+                if (entireElement) setter.SetChangeEntireElement(true);
                 setter.SetLevel(Settings.ActiveLevelId);
                 setter.SetColor((uint)Settings.GetActiveColor().Index);
                 setter.SetLinestyle(Settings.LineStyle, null);

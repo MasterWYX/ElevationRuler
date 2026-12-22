@@ -62,7 +62,7 @@ namespace ElevationScale.Core.Tools
             _service = service ?? new RulerService(host);
         }
 
-        /// <summary>MS-12-T4：判定当前模式与范围是否显示“Model选择”齿轮按钮。</summary>
+        /// <summary>MS-12-T4：判定当前模式与范围是否显示“模型选择”条目。</summary>
         public bool ShowsModelSelection =>
             ((Mode == "se" || Mode == "od") && BatchStyleScope) ||
             (Mode == "in" && InboundScope == RangeScopeKind.AllRulers);

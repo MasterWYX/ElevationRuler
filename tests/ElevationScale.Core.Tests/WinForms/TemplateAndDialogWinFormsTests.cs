@@ -30,7 +30,7 @@ public class TemplateAndDialogWinFormsTests
 
             // 选中 Road\Fill\Main 后打开下拉，父节点 Road、Fill 均自动展开，且与 Road\Cut\Main 为两个不同叶节点
             picker.SelectedPath = @"Road\Fill\Main";
-            picker.BuildTreeAndSelectCurrent();
+            picker.Populate();
 
             Assert.Equal(2, picker.Tree.Nodes.Count);
             Assert.Equal("激活样式", picker.Tree.Nodes[0].Text);
@@ -38,6 +38,7 @@ public class TemplateAndDialogWinFormsTests
             var road = picker.Tree.Nodes[1];
             Assert.Null(road.Tag);
             Assert.Equal(2, road.Nodes.Count); // Cut, Fill
+            road.Nodes[0].Expand();
             var cutMain = road.Nodes[0].Nodes.Cast<TreeNode>().Single();
             var fillMain = road.Nodes[1].Nodes.Cast<TreeNode>().Single();
             Assert.NotSame(cutMain, fillMain);
@@ -51,7 +52,7 @@ public class TemplateAndDialogWinFormsTests
 
             // 分组节点点击只展开/折叠，不能提交
             bool wasExpanded = road.Nodes[0].IsExpanded;
-            Assert.False(picker.HandleActivateNode(road.Nodes[0]));
+            Assert.False(picker.ActivateNode(road.Nodes[0]));
             Assert.Equal(!wasExpanded, road.Nodes[0].IsExpanded);
             Assert.Equal(@"Road\Fill\Main", picker.SelectedPath);
 
@@ -60,13 +61,18 @@ public class TemplateAndDialogWinFormsTests
             picker.CancelDropDown();
             Assert.Equal(@"Road\Fill\Main", picker.SelectedPath);
 
-            // 过滤器不匹配时仍保留当前已选模板（13.3 / T6-15）
-            picker.FilterText = "Bridge";
-            picker.BuildTreeAndSelectCurrent();
-            Assert.NotNull(TemplateTreePicker.FindNodeByPath(picker.Tree.Nodes, @"Road\Fill\Main"));
+            // 搜索只影响候选：匹配项的分组展开并选中首个叶节点；无匹配时不可提交，当前值不变（SRCH-01）
+            picker.SearchBox.Text = "cut main";
+            Assert.Equal(@"Road\Cut\Main", picker.Tree.SelectedNode.Tag);
+            Assert.True(picker.Tree.Nodes[1].IsExpanded);
+            Assert.Null(TemplateTreePicker.FindNodeByPath(picker.Tree.Nodes, @"Road\Fill\Main"));
+            picker.SearchBox.Text = "Bridge";
+            Assert.Equal(SearchPicker.NoMatchText, picker.Tree.SelectedNode.Text);
+            Assert.False(picker.ActivateNode(picker.Tree.SelectedNode));
+            Assert.Equal(@"Road\Fill\Main", picker.DisplayText);
 
             // 提交空选项，全程 0 次 DGN 写入
-            Assert.True(picker.HandleActivateNode(picker.Tree.Nodes[0]));
+            Assert.True(picker.ActivateNode(picker.Tree.Nodes[0]));
             Assert.Equal("", picker.SelectedPath);
             Assert.Equal("激活样式", picker.DisplayText);
             Assert.Equal(0, dgnWrites);

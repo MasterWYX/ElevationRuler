@@ -25,6 +25,29 @@ namespace ElevationScale.UI
         }
     }
 
+    /// <summary>仅含齿轮图标的按钮。</summary>
+    internal sealed class GearButton : Button
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float r = System.Math.Min(Width, Height) * 0.3f;
+            g.TranslateTransform(Width / 2f, Height / 2f);
+            var color = Enabled ? Color.FromArgb(70, 70, 70) : SystemColors.GrayText;
+            using (var tooth = new Pen(color, r * 0.42f))
+            using (var ring = new Pen(color, r * 0.36f))
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    g.DrawLine(tooth, 0, -r * 0.7f, 0, -r * 1.12f);
+                    g.RotateTransform(45);
+                }
+                g.DrawEllipse(ring, -r * 0.62f, -r * 0.62f, r * 1.24f, r * 1.24f);
+            }
+        }
+    }
     internal static class TreeHighlight
     {
         /// <summary>选中项始终蓝底白字，焦点移到右侧参数区后也不褪成灰色。</summary>

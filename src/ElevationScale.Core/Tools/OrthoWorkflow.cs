@@ -96,7 +96,7 @@ namespace ElevationScale.Core.Tools
         /// <summary>执行前复核：返回最新快照，若元素已被删除或不可访问返回 null。</summary>
         OrthoInputItem ReReadCurrent(OrthoInputItem snapshotAtSelect);
 
-        /// <summary>写入单个正交化结果图元（保留 Line / LineString / ComplexChain 结构；空模板继承源元素，非空应用模板）。返回是否有非关键显示属性降级。</summary>
+        /// <summary>写入单个正交化结果图元（保留 Line / LineString / ComplexChain 结构；空模板采用当前活动样式，非空应用模板）。返回是否有非关键显示属性降级。</summary>
         bool WriteOrthoResult(OrthoInputItem src, OrthoResult ortho, string elementTemplate);
 
         /// <summary>删除 Active Model 非 Civil 原元素；锁定时抛异常或返回 false 计操作降级。</summary>
@@ -132,8 +132,7 @@ namespace ElevationScale.Core.Tools
         public Anchor AnchorMode { get; set; } = Anchor.Start;
         public bool SwitchDirection { get; set; }
         public bool KeepOriginal { get; set; } = true;
-        public string TemplateFilter { get; set; } = "";
-        public string ElementTemplate { get; set; } = FirstUseDefaults.ElementTemplate; // 默认空 = “不使用模板（继承源元素）”
+        public string ElementTemplate { get; set; } = FirstUseDefaults.ElementTemplate; // 默认空 = 当前活动样式
 
         public string Stage { get; private set; } = "S1"; // S1 Locate, S2 Preview, EXIT
         public IReadOnlyList<OrthoInputItem> Selected => _selected;
@@ -486,7 +485,7 @@ namespace ElevationScale.Core.Tools
                 ? $"自动（X {summary.CountX} 条 / Y {summary.CountY} 条 / Z {summary.CountZ} 条）"
                 : AxisMode;
             string anchorSummary = AnchorMode == Anchor.Start ? "线元起点" : AnchorMode == Anchor.End ? "线元终点" : "线元中点";
-            string tplSummary = string.IsNullOrEmpty(ElementTemplate) ? TemplateCatalog.InheritSourceText : ElementTemplate;
+            string tplSummary = string.IsNullOrEmpty(ElementTemplate) ? TemplateCatalog.ActiveStyleText : ElementTemplate;
             string cellStatus = failedItems.Count == 0 ? "未创建失败诊断 Cell"
                               : summary.FailedCellCreated ? "已创建失败诊断 Cell（OrthogonalConversion_Failed）"
                               : "未能创建失败诊断 Cell（正常结果已保留）";

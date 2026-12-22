@@ -130,8 +130,8 @@ namespace ElevationScale.UI
             _notice.ForeColor = Color.Firebrick;
 
             TreeHighlight.Attach(_tree, n => n.Tag is RulerDefinition d && _multiIds.Count > 1 && _multiIds.Contains(d.DefinitionId));
-            if (mode == Mode.Normal && _params.FirstTextStyleKey != null)
-                foreach (var draft in _m.Secondary.Values) draft.TextStyle = _params.FirstTextStyleKey;
+            if (mode == Mode.Normal && _params.DefaultTextStyleKey != null)
+                foreach (var draft in _m.Secondary.Values) draft.TextStyle = _params.DefaultTextStyleKey;
 
             var leftTreeHost = new Panel { Dock = DockStyle.Fill };
             leftTreeHost.Controls.Add(_tree);

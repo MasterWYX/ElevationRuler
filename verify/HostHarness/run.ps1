@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Script,
     [string]$Dgn = 'C:\Users\WYX\Desktop\elevation ruler.dgn',
     [string]$HostExe = 'D:\Program Files\Bentley\OpenRoadsUltimateChina 2025.00\OpenRoadsUltimateChina\OpenRoadsUltimateChina.exe',
-    [string]$PluginDir = 'D:\WYX-AI Study\ElevationRuler\dist\ORDCN2025-Interact',
+    [string]$PluginDir = 'D:\WYX-AI Study\ElevationRuler\dist\ORDCN2025-Search',
     [int]$TimeoutSec = 240
 )
 $ErrorActionPreference = 'Stop'

@@ -1,4 +1,4 @@
-# 交互改版验收：提示、方向键与回车、框选、性能、误报、对话框
+﻿# 交互改版验收：提示、方向键与回车、框选、性能、误报、对话框
 keyin MDL LOAD ElevationScale.Ord.dll
 wait 1500
 window -5 -10 95 40
@@ -86,7 +86,7 @@ count
 combo 选择集对应的标尺样式
 wait 500
 forms
-click Model选择
+click 模型选择
 wait 1000
 shot ModelSelect C:\Users\WYX\AppData\Local\Temp\ERH\model.png
 forms

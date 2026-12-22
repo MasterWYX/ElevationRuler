@@ -14,6 +14,7 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="Bentley.Interop.MicroStationDGN"><HintPath>$(HostDir)\Assemblies\Bentley.Interop.MicroStationDGN.dll</HintPath><EmbedInteropTypes>true</EmbedInteropTypes><Private>false</Private></Reference>
+    <Reference Include="ElevationScale.UI"><HintPath>..\..\dist\ORDCN2025-Search\ElevationScale.UI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="ustation"><HintPath>$(HostDir)\ustation.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.DgnPlatformNET"><HintPath>$(HostDir)\Bentley.DgnPlatformNET.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.DgnDisplayNet"><HintPath>$(HostDir)\Bentley.DgnDisplayNet.dll</HintPath><Private>false</Private></Reference>

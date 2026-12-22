@@ -114,7 +114,6 @@ namespace ElevationScale.Ord.Tools
             _ctrl.AnchorMode = SessionMemory.Instance.Get(dgn, "t7", "anchor", Anchor.Start);
             _ctrl.SwitchDirection = SessionMemory.Instance.Get(dgn, "t7", "switchDir", false);
             _ctrl.KeepOriginal = SessionMemory.Instance.Get(dgn, "t7", "keepOrig", true);
-            _ctrl.TemplateFilter = SessionMemory.Instance.Get(dgn, "t7", "tplFilter", "");
             _ctrl.ElementTemplate = SessionMemory.Instance.Get(dgn, "t7", "tpl", FirstUseDefaults.ElementTemplate);
 
             var preSnaps = new List<OrthoInputItem>();
@@ -144,7 +143,6 @@ namespace ElevationScale.Ord.Tools
             SessionMemory.Instance.Set(dgn, "t7", "anchor", _ctrl.AnchorMode);
             SessionMemory.Instance.Set(dgn, "t7", "switchDir", _ctrl.SwitchDirection);
             SessionMemory.Instance.Set(dgn, "t7", "keepOrig", _ctrl.KeepOriginal);
-            SessionMemory.Instance.Set(dgn, "t7", "tplFilter", _ctrl.TemplateFilter);
             SessionMemory.Instance.Set(dgn, "t7", "tpl", _ctrl.ElementTemplate);
         }
 
@@ -171,19 +169,7 @@ namespace ElevationScale.Ord.Tools
 
             panel.AddCheck("保留原始元素", _ctrl.KeepOriginal, b => { _ctrl.KeepOriginal = b; Remember(); });
 
-            TemplateTreePicker tplPicker = null;
-            panel.AddText("元素模板过滤器", _ctrl.TemplateFilter, txt =>
-            {
-                _ctrl.TemplateFilter = txt ?? "";
-                if (tplPicker != null) tplPicker.FilterText = _ctrl.TemplateFilter;
-                Remember();
-            });
-
-            tplPicker = new TemplateTreePicker
-            {
-                EmptyText = TemplateCatalog.ActiveStyleText, // 空路径仍继承源元素属性
-                FilterText = _ctrl.TemplateFilter,
-            };
+            var tplPicker = new TemplateTreePicker();
             tplPicker.LoadCatalog(ElementTemplateService.ReadCatalog);
             tplPicker.SelectedPath = _ctrl.ElementTemplate;
             tplPicker.SelectedPathChanged += (s, e) => { _ctrl.ElementTemplate = tplPicker.SelectedPath; Remember(); };

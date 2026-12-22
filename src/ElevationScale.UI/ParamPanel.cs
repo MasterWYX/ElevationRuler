@@ -37,21 +37,23 @@ namespace ElevationScale.UI
         readonly TextBox _lm = new TextBox();
         readonly TextBox _dist = new TextBox();
         readonly ComboBox _dec = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        readonly ComboBox _tstyle = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly ListPicker _tstyle = new ListPicker();
         readonly List<Label> _sections = new List<Label>();
         readonly TextBox _th = new TextBox();
         readonly ComboBox _just = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
 
         List<TextStyleOption> _styleOptions = new List<TextStyleOption>();
         readonly Dictionary<string, string> _displayToStoredStyle = new Dictionary<string, string>(StringComparer.Ordinal);
+        (string Display, string Stored) _styleAlias;
         bool _binding;
         bool _parseInvalid;
         public string InputIssue { get; private set; }
 
-        /// <summary>目录中第一个可用文字样式；新建草稿以它为默认值，避免引用不存在的样式。</summary>
-        public string FirstTextStyleKey => _styleOptions.Count > 0 ? _styleOptions[0].StoredKey : null;
+        /// <summary>新建草稿的文字样式：优先 3.2 表默认样式，目录中没有时取第一个可用样式，避免引用不存在的样式。</summary>
+        public string DefaultTextStyleKey =>
+            (_styleOptions.FirstOrDefault(o => o.StyleName == RulerDefinition.DefaultTextStyle) ?? _styleOptions.FirstOrDefault())?.StoredKey;
         public TemplateTreePicker TemplatePicker => _tpl;
-        public ComboBox TextStyleCombo => _tstyle;
+        public ListPicker TextStyleCombo => _tstyle;
         public ComboBox TicksCombo => _ticks;
         public ComboBox LabelsCombo => _labels;
         public ComboBox JustificationCombo => _just;
@@ -128,7 +130,7 @@ namespace ElevationScale.UI
 
         public void LoadTextStyles(IEnumerable<TextStyleOption> options)
         {
-            _styleOptions = (options ?? new[] { new TextStyleOption { SourceKind = ResourceSourceKind.CurrentDgn, StyleName = "标注" } }).ToList();
+            _styleOptions = (options ?? new[] { new TextStyleOption { SourceKind = ResourceSourceKind.CurrentDgn, StyleName = RulerDefinition.DefaultTextStyle } }).ToList();
             var dupNames = new HashSet<string>(
                 _styleOptions.GroupBy(o => o.StyleName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key),
                 StringComparer.OrdinalIgnoreCase);
@@ -140,8 +142,6 @@ namespace ElevationScale.UI
                 _displayToStoredStyle[disp] = o.StoredKey;
                 _tstyle.Items.Add(disp);
             }
-            _tstyle.DropDownWidth = Math.Max(180, _displayToStoredStyle.Keys.Select(x =>
-                TextRenderer.MeasureText(x, _tstyle.Font).Width + SystemInformation.VerticalScrollBarWidth + 12).DefaultIfEmpty().Max());
         }
 
         void AddSection(string title)
@@ -215,6 +215,14 @@ namespace ElevationScale.UI
             _dec.SelectedIndex = Math.Max(0, Math.Min(3, d.Decimals));
 
             var matchDisp = _displayToStoredStyle.FirstOrDefault(kv => string.Equals(kv.Value, d.TextStyle ?? "", StringComparison.OrdinalIgnoreCase)).Key;
+            _styleAlias = default;
+            if (matchDisp == null && TextStyleOption.ParseStoredKey(d.TextStyle).SourceFile.Length == 0)
+            {
+                // 定义只存短名时，参考或 DGNLib 中的同名样式同样可用；未改选时保留原引用。
+                var other = _styleOptions.FirstOrDefault(o => string.Equals(o.StyleName, d.TextStyle, StringComparison.OrdinalIgnoreCase));
+                matchDisp = _displayToStoredStyle.FirstOrDefault(kv => other != null && kv.Value == other.StoredKey).Key;
+                if (matchDisp != null) _styleAlias = (matchDisp, d.TextStyle);
+            }
             if (matchDisp == null)
             {
                 matchDisp = (d.TextStyle ?? "") + "（未找到）";
@@ -260,7 +268,8 @@ namespace ElevationScale.UI
             if (_dist.Enabled) d.LabelDistance = ParseDouble(_dist.Text, -1, ref bad);
             if (_dec.Enabled && _dec.SelectedIndex >= 0) d.Decimals = _dec.SelectedIndex;
             if (_tstyle.Enabled)
-                d.TextStyle = _displayToStoredStyle.TryGetValue(_tstyle.Text, out var stored) ? stored : _tstyle.Text.Trim();
+                d.TextStyle = _styleAlias.Display != null && _styleAlias.Display == _tstyle.Text ? _styleAlias.Stored
+                    : _displayToStoredStyle.TryGetValue(_tstyle.Text, out var stored) ? stored : _tstyle.Text.Trim();
             if (_th.Enabled) d.TextHeightMm = ParseDouble(_th.Text, -1, ref bad);
             if (_just.Enabled && _just.SelectedIndex >= 0) d.Justification = (TextJust)_just.SelectedIndex;
 

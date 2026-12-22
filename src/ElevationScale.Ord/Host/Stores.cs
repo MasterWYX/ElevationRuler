@@ -482,7 +482,7 @@ namespace ElevationScale.Ord.Host
             }
 
             if (list.Count == 0)
-                list.Add(new TextStyleOption { SourceKind = ResourceSourceKind.CurrentDgn, StyleName = "标注" });
+                list.Add(new TextStyleOption { SourceKind = ResourceSourceKind.CurrentDgn, StyleName = RulerDefinition.DefaultTextStyle });
             return list;
         }
 

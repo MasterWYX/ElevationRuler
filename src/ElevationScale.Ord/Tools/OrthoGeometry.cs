@@ -192,12 +192,10 @@ namespace ElevationScale.Ord.Tools
             };
         }
 
-        /// <summary>13.6 / 13.7：保持原元素类型（Line / LineString / ComplexChain），应用元素模板或继承源元素属性并写入 Active Model。</summary>
+        /// <summary>13.6 / 13.7：保持原元素类型（Line / LineString / ComplexChain），应用元素模板或当前活动样式并写入 Active Model。</summary>
         public static bool WriteResult(Element srcElement, OrthoInputItem srcSnap, OrthoResult ortho, string templatePath, out Element created)
         {
             var dm = Session.Instance.GetActiveDgnModel() ?? throw new Core.Host.HostException("无活动 Model");
-            bool attrDegraded = false;
-
             if (srcSnap.Kind == OrthoElementKind.Line && ortho.SubElements.Count == 1 && ortho.SubElements[0].Count == 2)
             {
                 created = new LineElement(dm, null, new DSegment3d(
@@ -231,51 +229,12 @@ namespace ElevationScale.Ord.Tools
             }
             else
             {
-                // TPL-01 / 13.7 Null 规则：继承源元素 Level、Color/Weight/LineStyle、Transparency、DisplayPriority(2D)、Class
-                attrDegraded = InheritSourceSymbology(dm, srcElement, created);
+                ActiveSettingsApplier.Apply(created, entireElement: true); // TPL-01：未选模板时采用当前活动样式
             }
 
             if (created.AddToModel() != StatusInt.Success)
                 throw new Core.Host.HostException("结果元素写入 Active Model 失败");
-            return attrDegraded;
-        }
-
-        static bool InheritSourceSymbology(DgnModel activeModel, Element src, Element dst)
-        {
-            if (src == null || dst == null) throw new Core.Host.HostException("源元素或目标元素不可用");
-            var srcLevel = src.DgnModel?.GetLevelCache().GetLevel(src.LevelId);
-            if (srcLevel == null || !srcLevel.IsValid || string.IsNullOrEmpty(srcLevel.Name))
-                throw new Core.Host.HostException("无法读取源元素图层");
-            var targetLevelId = EnsureLevelByName(activeModel.GetDgnFile(), srcLevel.Name);
-            using (var levelSetter = new ElementPropertiesSetter())
-            {
-                levelSetter.SetChangeEntireElement(true);
-                levelSetter.SetLevel(targetLevelId);
-                levelSetter.Apply(dst);
-            }
-            bool degraded = false;
-            try
-            {
-                using (var getter = new ElementPropertiesGetter(src))
-                using (var setter = new ElementPropertiesSetter())
-                {
-                    setter.SetChangeEntireElement(true);
-                    setter.SetColor(getter.Color);
-                    setter.SetWeight(getter.Weight);
-                    try { setter.SetLinestyle(getter.LineStyleId, getter.LineStyle); }
-                    catch (Exception) { degraded = true; }
-                    setter.SetTransparency(getter.Transparency);
-                    if (!activeModel.Is3d)
-                        setter.SetDisplayPriority(getter.DisplayPriority);
-                    var cls = getter.ElementClass == DgnElementClass.Primary || getter.ElementClass == DgnElementClass.Construction
-                        ? getter.ElementClass
-                        : DgnElementClass.Primary;
-                    setter.SetElementClass(cls);
-                    setter.Apply(dst);
-                }
-            }
-            catch (Exception) { degraded = true; }
-            return degraded;
+            return false;
         }
 
         public static LevelId EnsureLevelByName(DgnFile file, string levelName)

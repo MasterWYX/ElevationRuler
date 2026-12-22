@@ -161,6 +161,7 @@ namespace ElevationScale.Ord.Tools
 
         bool OnViewportKeyDown(Keys key)
         {
+            if (SearchPicker.Active != null) return SearchPicker.Active.HandleHostKey(key);
             // T2-UI-03：若焦点在输入框或打开的下拉菜单中，交由控件自身处理（如取消未提交数值或关闭下拉）
             if (IsEditing(GetFocus())) return false;
 
@@ -193,7 +194,7 @@ namespace ElevationScale.Ord.Tools
         {
             if (focus == IntPtr.Zero || CursorHud.IsViewportWindow(focus)) return false;
             for (var c = Control.FromChildHandle(focus); c != null; c = c.Parent)
-                if (c is TextBoxBase || c is ComboBox || c is ToolSettingsPanel || c is Form f && f.GetType().Assembly == typeof(CursorHud).Assembly)
+                if (c is TextBoxBase || c is ComboBox || c is ToolSettingsPanel || c is ToolStripDropDown || c is Form f && f.GetType().Assembly == typeof(CursorHud).Assembly)
                     return true;
             var name = new System.Text.StringBuilder(32);
             GetClassName(focus, name, name.Capacity);

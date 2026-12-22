@@ -99,7 +99,7 @@ public class ToolSettingsPanelWinFormsTests
             panel.PerformLayout();
 
             // 验证 DefinitionTreePicker 分类分组不可提交、叶定义可提交
-            defPicker.BuildTree();
+            defPicker.Populate();
             Assert.Equal("样式03/2m_桥梁", defPicker.DisplayText);
             var catNode = defPicker.Tree.Nodes[1]; // [0]=空选项, [1]=样式01, [2]=样式03
             Assert.Null(catNode.Tag);

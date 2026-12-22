@@ -1,0 +1,27 @@
+﻿# 正交转换：未选模板时采用当前活动样式，不继承源线元（源线宽 0，转换前改为颜色 3、线宽 5）
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -5 -10 95 40
+keyin ACTIVE COLOR 0
+keyin ACTIVE WEIGHT 0
+wait 300
+line 60 0 0 66 4 0
+line 60 10 0 66 14 0
+wait 500
+front
+wait 1500
+keyin ACTIVE COLOR 3
+keyin ACTIVE WEIGHT 5
+wait 400
+keyin ELEVSCALE ORTHO
+wait 1200
+forms
+drag 58 -2 0 70 16 0
+wait 400
+reset
+wait 500
+state
+dp 80 30 0
+wait 1200
+state
+lines 4

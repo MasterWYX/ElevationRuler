@@ -23,7 +23,9 @@ namespace ElevationScale.Core
         public int LabelMultiple = 1;
         public double LabelDistance = 0.25;
         public int Decimals = 0;
-        public string TextStyle = "标注";
+        public string TextStyle = DefaultTextStyle;
+        /// <summary>首次使用的文字样式（3.2 表）。</summary>
+        public const string DefaultTextStyle = "Arial 3.5 mm Ctr Bot";
         public double TextHeightMm = 600;
         public TextJust Justification = TextJust.RightMiddle;
         public bool IsSystemDerivedName;     // EL-03 定义快照：是否为系统自动派生命名

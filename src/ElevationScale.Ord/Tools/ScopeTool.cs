@@ -123,7 +123,6 @@ namespace ElevationScale.Ord.Tools
                 if (del)
                 {
                     _t68.KeepCenterline = SessionMemory.Instance.Get(dgn, _key, "keepCenter", FirstUseDefaults.Tool6KeepCenterline);
-                    _t68.CenterlineTemplateFilter = SessionMemory.Instance.Get(dgn, _key, "tplFilter", "");
                     _t68.CenterlineTemplate = SessionMemory.Instance.Get(dgn, _key, "tpl", FirstUseDefaults.ElementTemplate);
                 }
                 SessionSettingsStore.LoadModelSelection(dgn, _key, _t68.ModelSelection);
@@ -151,7 +150,6 @@ namespace ElevationScale.Ord.Tools
                 if (_t68.IsDelete)
                 {
                     SessionMemory.Instance.Set(dgn, _key, "keepCenter", _t68.KeepCenterline);
-                    SessionMemory.Instance.Set(dgn, _key, "tplFilter", _t68.CenterlineTemplateFilter);
                     SessionMemory.Instance.Set(dgn, _key, "tpl", _t68.CenterlineTemplate);
                 }
                 SessionSettingsStore.SaveModelSelection(dgn, _key, _t68.ModelSelection);
@@ -205,7 +203,7 @@ namespace ElevationScale.Ord.Tools
             }
             else
             {
-                // T6-13 严格字段顺序：删除范围 →（Model选择）→ 保留标尺中心线 → 元素模板过滤器 → 元素模板；Tool 8 不含后三项（T8-02）
+                // T6-13 严格字段顺序：删除范围 →（模型选择）→ 保留标尺中心线 → 元素模板；Tool 8 不含后两项（T8-02）
                 panel.AddCombo(_t68.IsDelete ? "删除范围" : "打散范围", AllScopes, AllScopes[(int)_t68.Scope], v => SetScope(Array.IndexOf(AllScopes, v)));
 
                 if (_t68.ShowsModelSelection)
@@ -230,26 +228,15 @@ namespace ElevationScale.Ord.Tools
 
                 if (_t68.ShowsCenterlineOptions)
                 {
-                    TextBox filterBox = null;
                     TemplateTreePicker tplPicker = null;
                     panel.AddCheck("保留标尺中心线", _t68.KeepCenterline, b =>
                     {
                         _t68.KeepCenterline = b;
-                        if (filterBox != null) filterBox.Enabled = b;
                         if (tplPicker != null) tplPicker.Enabled = b;
                         Remember();
                     });
-                    filterBox = panel.AddText("元素模板过滤器", _t68.CenterlineTemplateFilter, txt =>
-                    {
-                        _t68.CenterlineTemplateFilter = txt ?? "";
-                        if (tplPicker != null) tplPicker.FilterText = _t68.CenterlineTemplateFilter;
-                        Remember();
-                    }, enabled: _t68.KeepCenterline);
-
                     tplPicker = new TemplateTreePicker
                     {
-                        EmptyText = TemplateCatalog.ActiveStyleText,
-                        FilterText = _t68.CenterlineTemplateFilter,
                         Enabled = _t68.KeepCenterline,
                     };
                     tplPicker.LoadCatalog(ElementTemplateService.ReadCatalog);

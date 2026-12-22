@@ -40,7 +40,6 @@ namespace ElevationScale.Ord.Tools
             _ctrl.VerticalScale = SessionMemory.Instance.Get(dgn, "t2", "k", FirstUseDefaults.VerticalScale);
             _ctrl.Offset = SessionMemory.Instance.Get(dgn, "t2", "off", FirstUseDefaults.Offset);
             _ctrl.KeepOriginal = SessionMemory.Instance.Get(dgn, "t2", "keep", FirstUseDefaults.Tool2KeepOriginal);
-            _ctrl.LayerFilter = SessionMemory.Instance.Get(dgn, "t2", "lf", "");
             _ctrl.SelectedLayer = SessionMemory.Instance.Get(dgn, "t2", "layer", "");
             SessionSettingsStore.LoadModelSelection(dgn, "t2", _ctrl.ModelSelection);
             if (mode != _ctrl.Mode) _ctrl.Start(mode, Host.EnumerateModelDescriptors(), null);
@@ -58,7 +57,6 @@ namespace ElevationScale.Ord.Tools
             SessionMemory.Instance.Set(dgn, "t2", "k", _ctrl.VerticalScale);
             SessionMemory.Instance.Set(dgn, "t2", "off", _ctrl.Offset);
             SessionMemory.Instance.Set(dgn, "t2", "keep", _ctrl.KeepOriginal);
-            SessionMemory.Instance.Set(dgn, "t2", "lf", _ctrl.LayerFilter);
             SessionMemory.Instance.Set(dgn, "t2", "layer", _ctrl.SelectedLayer);
             SessionSettingsStore.SaveModelSelection(dgn, "t2", _ctrl.ModelSelection);
         }
@@ -68,13 +66,13 @@ namespace ElevationScale.Ord.Tools
             var models = Host.EnumerateModelDescriptors();
             var lib = LibraryProvider.Current;
 
+            List<string> layers = null;
             if (_ctrl.Mode == ConvertModeKind.ByLayer)
             {
-                var layers = _ctrl.AvailableLayers(models, DgnLineCollector.GetUsedLayersWithRefs);
+                _ctrl.ActiveLayer = DgnLineCollector.ActiveLayerName();
+                layers = _ctrl.AvailableLayers(models, DgnLineCollector.GetUsedLayersWithRefs);
                 if (!string.IsNullOrEmpty(_ctrl.SelectedLayer) && !layers.Contains(_ctrl.SelectedLayer, StringComparer.OrdinalIgnoreCase))
-                    _ctrl.SelectedLayer = ""; // MS-04-C 记忆图层已不存在置空
-                if (string.IsNullOrEmpty(_ctrl.SelectedLayer) && layers.Count > 0)
-                    _ctrl.SelectedLayer = layers[0];
+                    _ctrl.SelectedLayer = ""; // MS-04-C 记忆图层已不存在时改用活动图层
             }
 
             if (restartCollection)
@@ -101,33 +99,21 @@ namespace ElevationScale.Ord.Tools
                 SetMode(v);
             });
 
+            ListPicker layerPicker = null;
             if (_ctrl.Mode == ConvertModeKind.ByLayer)
             {
-                var allLayers = _ctrl.AvailableLayers(models, DgnLineCollector.GetUsedLayersWithRefs);
-                ComboBox layerCombo = null;
-                panel.AddText("图层过滤器", _ctrl.LayerFilter, txt =>
+                layerPicker = new ListPicker { AllowEmpty = true, EmptyText = $"激活图层（{_ctrl.ActiveLayer}）" };
+                layerPicker.Items.AddRange(layers);
+                layerPicker.SelectedItem = _ctrl.SelectedLayer;
+                layerPicker.SelectedIndexChanged += (s, e) =>
                 {
-                    _ctrl.LayerFilter = txt ?? "";
+                    _ctrl.SelectedLayer = layerPicker.SelectedItem;
                     Remember();
-                    if (layerCombo != null)
-                    {
-                        var vis = _ctrl.AvailableLayers(Host.EnumerateModelDescriptors(), DgnLineCollector.GetUsedLayersWithRefs);
-                        layerCombo.Items.Clear();
-                        foreach (var l in vis) layerCombo.Items.Add(l);
-                        if (!string.IsNullOrEmpty(_ctrl.SelectedLayer) && layerCombo.Items.Contains(_ctrl.SelectedLayer))
-                            layerCombo.SelectedItem = _ctrl.SelectedLayer;
-                    }
-                });
-                layerCombo = panel.AddCombo("图层", allLayers.Count > 0 ? allLayers : new List<string> { "（无匹配图层）" },
-                    string.IsNullOrEmpty(_ctrl.SelectedLayer) ? "（无匹配图层）" : _ctrl.SelectedLayer,
-                    v =>
-                    {
-                        if (v == "（无匹配图层）") return;
-                        _ctrl.SelectedLayer = v;
-                        Remember();
-                        _ctrl.Start(_ctrl.Mode, Host.EnumerateModelDescriptors(), CollectInitialLines(Host.EnumerateModelDescriptors()));
-                        RefreshPromptAndAxisMenu();
-                    });
+                    var current = Host.EnumerateModelDescriptors();
+                    _ctrl.Start(_ctrl.Mode, current, CollectInitialLines(current));
+                    RefreshPromptAndAxisMenu();
+                };
+                panel.AddCustom("图层", layerPicker);
             }
 
             if (_ctrl.Mode != ConvertModeKind.BySelection)
@@ -142,6 +128,11 @@ namespace ElevationScale.Ord.Tools
                             dlg.SelectionChanged += (a, b) =>
                             {
                                 Remember();
+                                if (layerPicker != null)
+                                {
+                                    layerPicker.Items.Clear(); // LY-03：Model 勾选变化时刷新图层列表
+                                    layerPicker.Items.AddRange(_ctrl.AvailableLayers(curModels, DgnLineCollector.GetUsedLayersWithRefs));
+                                }
                                 _ctrl.RefreshAfterDisplayChange(curModels, CollectAutoSnapshot(curModels));
                                 int n = _ctrl.EffectiveTargetModels(curModels).Count(m => _ctrl.ValidCandidatesInModel(m, _ctrl.LockedAxis).Any());
                                 int cnt = _ctrl.EffectiveTargetModels(curModels).Sum(m => _ctrl.ValidCandidatesInModel(m, _ctrl.LockedAxis).Count());
@@ -194,15 +185,15 @@ namespace ElevationScale.Ord.Tools
                 var layers = new HashSet<string>(pre.Select(p => p.LayerName), StringComparer.OrdinalIgnoreCase);
                 return pre.Concat(DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, layers)).ToList();
             }
-            if (!string.IsNullOrEmpty(_ctrl.SelectedLayer))
-                return DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, new HashSet<string>(new[] { _ctrl.SelectedLayer }, StringComparer.OrdinalIgnoreCase));
+            if (!string.IsNullOrEmpty(_ctrl.EffectiveLayer))
+                return DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, new HashSet<string>(new[] { _ctrl.EffectiveLayer }, StringComparer.OrdinalIgnoreCase));
             return new List<LineCandidate>();
         }
 
         List<LineCandidate> CollectAutoSnapshot(IReadOnlyList<ModelDescriptor> models)
         {
-            if (_ctrl.Mode == ConvertModeKind.ByLayer && !string.IsNullOrEmpty(_ctrl.SelectedLayer))
-                return DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, new HashSet<string>(new[] { _ctrl.SelectedLayer }, StringComparer.OrdinalIgnoreCase));
+            if (_ctrl.Mode == ConvertModeKind.ByLayer && !string.IsNullOrEmpty(_ctrl.EffectiveLayer))
+                return DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, new HashSet<string>(new[] { _ctrl.EffectiveLayer }, StringComparer.OrdinalIgnoreCase));
             return null;
         }
 
@@ -465,6 +456,9 @@ namespace ElevationScale.Ord.Tools
     /// <summary>DGN / 参考线元收集器（含嵌套参考变换、图层名称与 Civil 识别）。</summary>
     internal static class DgnLineCollector
     {
+        public static string ActiveLayerName() =>
+            Session.Instance.GetActiveDgnModel()?.GetLevelCache().GetLevel(Settings.ActiveLevelId)?.Name ?? "";
+
         public static IEnumerable<string> GetUsedLayersWithRefs(string modelName)
         {
             var dm = OrdHost.ResolveModel(modelName);
@@ -567,6 +561,8 @@ namespace ElevationScale.Ord.Tools
                     if (lh == null || !lh.Display || lh.Frozen) continue;
                     if (targetLayers != null && !targetLayers.Contains(lh.Name)) continue;
                     if (filter != null && !filter(el, toRootUor)) continue;
+                    // 按图层自动收集不含标尺成员；一条标尺有数十个图元，提前跳过可省去逐个识别。
+                    if (targetLayers != null && RulerIndex.IsMember(el, rulerMembers)) continue;
                     var c = BuildCandidate(el, targetRoot, targetModelName, targetModelId, toRootUor, attPath, attDisplay, lh.Name, rulerMembers);
                     if (c != null) output.Add(c);
                 }
@@ -641,10 +637,10 @@ namespace ElevationScale.Ord.Tools
                 SourceElementId = eid,
                 LayerName = layerName,
                 IsRulerMember = isRuler,
-                IsCivil = OrthoGeometry.IsCivilElement(el),
-                IsLocked = el.IsEffectivelyLocked(true, true),
             };
             if (isRuler) return c;
+            c.IsCivil = OrthoGeometry.IsCivilElement(el);
+            c.IsLocked = el.IsEffectivelyLocked(true, true);
 
             try
             {

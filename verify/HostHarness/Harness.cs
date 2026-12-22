@@ -12,6 +12,7 @@ using Bentley.DgnPlatformNET;
 using Bentley.DgnPlatformNET.Elements;
 using Bentley.GeometryNET;
 using Bentley.MstnPlatformNET;
+using ElevationScale.UI;
 using Mstn = Bentley.Interop.MicroStationDGN;
 
 namespace ERHarness
@@ -26,6 +27,8 @@ namespace ERHarness
         readonly Queue<string> _script = new Queue<string>();
         readonly Timer _timer = new Timer { Interval = 60 };
         readonly Stopwatch _clock = Stopwatch.StartNew();
+        // 下拉弹出后 Process.MainWindowHandle 会变成弹出窗口，由 front 命令固定。
+        static IntPtr Main = Process.GetCurrentProcess().MainWindowHandle;
         string _log;
         long _resumeAt;
         Mstn.Application _com;
@@ -105,12 +108,19 @@ namespace ERHarness
                 case "stats": Stats(); break;
                 case "state": State(); break;
                 case "hud": Hud(); break;
-                case "front": Front(); break;
+                case "front": Main = FindMain(); Front(); break;
                 case "sdrag": ShiftDrag(a); break;
                 case "forms": Forms(); break;
                 case "rulers": Rulers(); break;
                 case "click": ClickButton(rest); break;
                 case "combo": SetCombo(rest); break;
+                case "pick": ClickPicker(rest); break;
+                case "type": TypeText(rest); break;
+                case "picker": PickerState(); break;
+                case "lines": Lines(int.Parse(a[1])); break;
+                case "layerbench": LayerBench(); break;
+                case "pickbench": PickBench(rest); break;
+                case "text": SetText(a[1], a[2]); break;
                 case "shot": Shot(a[1], a[2]); break;
                 case "screen": ScreenShot(a[1]); break;
                 case "select": SelectAll(); break;
@@ -143,7 +153,7 @@ namespace ERHarness
         IntPtr ViewHandle()
         {
             var found = IntPtr.Zero;
-            EnumChildWindows(Process.GetCurrentProcess().MainWindowHandle, (h, l) =>
+            EnumChildWindows(Main, (h, l) =>
             {
                 var sb = new System.Text.StringBuilder(64);
                 GetClassName(h, sb, 64);
@@ -211,7 +221,7 @@ namespace ERHarness
 
         static void Front()
         {
-            var h = Process.GetCurrentProcess().MainWindowHandle;
+            var h = Main;
             ShowWindow(h, 6); ShowWindow(h, 3); // 最小化再还原，使后台启动的测试窗口可获得前台
             SetForegroundWindow(h);
         }
@@ -230,7 +240,7 @@ namespace ERHarness
         {
             var h = ViewHandle();
             // 键盘钩子只响应真实输入；仅在本测试窗口处于前台时发送，避免按键落到其他程序。
-            var main = Process.GetCurrentProcess().MainWindowHandle;
+            var main = Main;
             if (GetForegroundWindow() != main) { Front(); }
             if (GetForegroundWindow() != main) throw new InvalidOperationException("test window is not foreground");
             SetFocus(h);
@@ -343,7 +353,7 @@ namespace ERHarness
 
         void ClickButton(string text)
         {
-            var c = Find(x => x is ButtonBase && x.Text.Contains(text) && x.Visible);
+            var c = Find(x => x is ButtonBase && x.Visible && (x.Text.Contains(text) || x.AccessibleName == text));
             if (c is CheckBox ck) ck.Checked = !ck.Checked;
             else c.BeginInvoke((Action)(() => ((Button)c).PerformClick())); // 可能打开模态窗口，延后触发让脚本继续
         }
@@ -354,6 +364,128 @@ namespace ERHarness
             c.SelectedItem = c.Items.Cast<object>().First(o => o.ToString() == text);
         }
 
+        // ---- 搜索下拉：真实鼠标单击展开，真实键盘输入，用于验证焦点与按键在宿主消息循环中是否正常 ----
+        SearchPicker _picker;
+
+        void ClickPicker(string label)
+        {
+            _picker = Mine().SelectMany(All).OfType<SearchPicker>().First(x => x.Visible && LabelOf(x) == label);
+            if (GetForegroundWindow() != Main && !OwnForeground()) Front();
+            var at = _picker.PointToScreen(new Point(_picker.Width / 2, _picker.Height / 2));
+            Cursor.Position = at;
+            mouse_event(2, 0, 0, 0, IntPtr.Zero);
+            mouse_event(4, 0, 0, 0, IntPtr.Zero);
+        }
+
+        static string LabelOf(Control c)
+        {
+            if (!(c.Parent is TableLayoutPanel t)) return null;
+            return t.Controls.OfType<Label>().LastOrDefault(l => t.GetRow(l) == t.GetRow(c) && l.Text.Length > 0)?.Text;
+        }
+
+        static bool OwnForeground()
+        {
+            GetWindowThreadProcessId(GetForegroundWindow(), out int pid);
+            return pid == Process.GetCurrentProcess().Id;
+        }
+
+        /// <summary>{Enter}、{Down} 等为按键，其余按 Unicode 字符发送，不经过输入法。焦点保持在当前控件。</summary>
+        static void TypeText(string text)
+        {
+            if (!OwnForeground()) throw new InvalidOperationException("test process is not foreground");
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"\{(\w+)\}|."))
+            {
+                if (m.Groups[1].Success)
+                {
+                    var k = (Keys)Enum.Parse(typeof(Keys), m.Groups[1].Value);
+                    uint ext = k == Keys.Enter || k == Keys.Escape ? 0u : 1u;
+                    keybd_event((byte)k, 0, ext, IntPtr.Zero);
+                    keybd_event((byte)k, 0, ext | 2, IntPtr.Zero);
+                    continue;
+                }
+                var input = new INPUT[2];
+                for (int i = 0; i < 2; i++) input[i] = new INPUT { Type = 1, Scan = m.Value[0], Flags = i == 0 ? 4u : 6u };
+                SendInput(2, input, Marshal.SizeOf(typeof(INPUT)));
+            }
+        }
+
+        void PickerState()
+        {
+            var list = new List<string>();
+            for (var n = _picker.Tree.Nodes.Count > 0 ? _picker.Tree.Nodes[0] : null; n != null && list.Count < 12; n = n.NextVisibleNode)
+                list.Add((n == _picker.Tree.SelectedNode ? "*" : "") + n.Text);
+            Log($"  picker {LabelOf(_picker)} open={_picker.IsDropDownOpen} value='{_picker.DisplayText}' search='{_picker.SearchBox.Text}' focus={_picker.SearchBox.Focused} total={_picker.Tree.GetNodeCount(true)} [{string.Join(" | ", list)}]");
+        }
+
+        /// <summary>最后写入的若干直线的图层、颜色、线宽，用于核对样式来源。</summary>
+        void Lines(int count)
+        {
+            foreach (var el in Graphics().Where(x => x is LineElement).Reverse().Take(count).Reverse())
+                using (var g = new ElementPropertiesGetter(el))
+                    Log($"  LINE {(long)el.ElementId} level={Session.Instance.GetActiveDgnModel().GetLevelCache().GetLevel(g.Level)?.Name} color={g.Color} weight={g.Weight}");
+        }
+        void LayerBench()
+        {
+            var type = Plugin("ElevationScale.Ord", "ElevationScale.Ord.Tools.DgnLineCollector");
+            var host = Member(Plugin("ElevationScale.Ord", "ElevationScale.Ord.Host.OrdHost").GetProperty("Instance").GetValue(null), "ActiveModel");
+            var w = Stopwatch.StartNew();
+            var layers = ((System.Collections.IEnumerable)type.GetMethod("GetUsedLayersWithRefs").Invoke(null, new[] { host })).Cast<string>().ToList();
+            Log($"  used layers {layers.Count}: {w.ElapsedMilliseconds} ms");
+            var hostObj = Plugin("ElevationScale.Ord", "ElevationScale.Ord.Host.OrdHost").GetProperty("Instance").GetValue(null);
+            w.Restart();
+            var models = hostObj.GetType().GetMethod("EnumerateModelDescriptors").Invoke(hostObj, null);
+            Log($"  models: {w.ElapsedMilliseconds} ms");
+            w.Restart();
+            var lines = (System.Collections.ICollection)type.GetMethod("CollectInModels").Invoke(null, new[] { new[] { (string)host }, models, new HashSet<string>(new[] { "Default" }) });
+            Log($"  collect {lines.Count}: {w.ElapsedMilliseconds} ms");
+        }
+        static IntPtr FindMain()
+        {
+            var found = Main;
+            EnumChildWindows(IntPtr.Zero, (h, l) =>
+            {
+                GetWindowThreadProcessId(h, out int pid);
+                var title = new System.Text.StringBuilder(200);
+                if (pid != Process.GetCurrentProcess().Id || GetWindowTextW(h, title, 200) == 0 || !title.ToString().StartsWith("ERTest")) return true;
+                found = h;
+                return false;
+            }, IntPtr.Zero);
+            return found;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder s, int n);
+        void PickBench(string query)
+        {
+            var w = Stopwatch.StartNew();
+            _picker.CancelDropDown();
+            _picker.OpenDropDown();
+            _picker.Tree.Update();
+            long open = w.ElapsedMilliseconds;
+            var times = new List<string>();
+            for (int i = 1; i <= query.Length; i++)
+            {
+                w.Restart();
+                _picker.SearchBox.Text = query.Substring(0, i);
+                _picker.Tree.Update();
+                times.Add(w.ElapsedMilliseconds.ToString());
+            }
+            Log($"  bench {LabelOf(_picker)} open={open} ms, per key [{string.Join(",", times)}] ms");
+        }
+        void SetText(string label, string value)
+        {
+            var c = Find(x => x is TextBox && LabelOf(x) == label);
+            c.Text = value;
+        }
+
+        [StructLayout(LayoutKind.Explicit, Size = 40)]
+        struct INPUT
+        {
+            [FieldOffset(0)] public int Type;
+            [FieldOffset(10)] public ushort Scan;
+            [FieldOffset(12)] public uint Flags;
+        }
+        [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+        [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
+        [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
         void Shot(string formType, string file)
         {
             var f = Mine().First(x => x.GetType().Name.Contains(formType));
@@ -373,6 +505,7 @@ namespace ERHarness
             {
                 GetWindowRect(ViewHandle(), out var r);
                 int w = r.Right - r.Left, h = r.Bottom - r.Top;
+                if (w <= 0 || h <= 0) throw new InvalidOperationException($"view {ViewHandle()} rect {w}x{h} main {Main}");
                 using (var b = new Bitmap(w, h))
                 using (var g = System.Drawing.Graphics.FromImage(b))
                 using (var small = new Bitmap(1400, 1400 * h / w))

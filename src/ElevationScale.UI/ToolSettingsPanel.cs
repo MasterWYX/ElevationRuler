@@ -222,20 +222,17 @@ namespace ElevationScale.UI
             return cb;
         }
 
+        public const string ModelRowText = "模型选择";
+
+        /// <summary>“模型选择”与其他条目同为一行：左侧条目名，右侧齿轮图标，单击弹出选择窗口。</summary>
         public Button AddModelSelectButton(Func<string> summaryText, Action onOpenDialog)
         {
-            string Caption() => "⚙ Model选择" + (summaryText == null ? "" : $"（{summaryText()}）");
-            var btn = new Button { Text = Caption(), Dock = DockStyle.Fill, Height = Font.Height + LogicalToDeviceUnits(9), Margin = new Padding(0, 2, 0, 2) };
-            btn.Click += (s, e) =>
-            {
-                onOpenDialog?.Invoke();
-                btn.Text = Caption();
-            };
-            // 条目只保留按钮，横跨标签列与输入列。
-            int r = _table.RowCount++;
-            _table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            _table.Controls.Add(btn, 0, r);
-            _table.SetColumnSpan(btn, 3);
+            var btn = new GearButton { AccessibleName = ModelRowText, Size = new Size(LogicalToDeviceUnits(26), Font.Height + LogicalToDeviceUnits(8)) };
+            void ShowSummary() => _tip.SetToolTip(btn, ModelRowText + (summaryText == null ? "" : "：已选 " + summaryText()));
+            btn.Click += (s, e) => { onOpenDialog?.Invoke(); ShowSummary(); };
+            ShowSummary();
+            AddRow(null, ModelRowText, btn);
+            btn.Anchor = AnchorStyles.Left;
             return btn;
         }
 

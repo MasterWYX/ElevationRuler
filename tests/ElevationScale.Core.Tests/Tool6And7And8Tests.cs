@@ -271,7 +271,7 @@ public class Tool6And7And8Tests
         Assert.Empty(host.CreatedCells);
         Assert.Equal(5, t7.Selected.Count);
 
-        // 恢复空模板（继承源元素），模拟 iDeletedLater 在 Preview 后被删、iWriteFail 创建失败
+        // 恢复空模板（当前活动样式），模拟 iDeletedLater 在 Preview 后被删、iWriteFail 创建失败
         t7.ElementTemplate = "";
         host.LiveItems.Remove(iDeletedLater.Id);
         host.FailWriteIds.Add(iWriteFail.Id);

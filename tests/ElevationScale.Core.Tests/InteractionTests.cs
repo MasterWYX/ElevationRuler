@@ -5,6 +5,28 @@ using Xunit;
 
 public class InteractionTests
 {
+    [Theory]
+    [InlineData("", "Arial 3.5 mm Ctr Bot|Arial 0.5 mm Ctr Bot|Civil-Title|桥梁_标注")]
+    [InlineData("arial 3.5", "Arial 3.5 mm Ctr Bot")]        // 多关键字、忽略大小写
+    [InlineData("bot 3.5", "Arial 3.5 mm Ctr Bot")]          // 与顺序无关
+    [InlineData("ＡＲＩＡＬ35", "Arial 3.5 mm Ctr Bot")]      // 全角、忽略符号
+    [InlineData("cvttl", "Civil-Title")]                     // 按顺序的缩写
+    [InlineData("桥标", "桥梁_标注")]
+    [InlineData("zz", "")]
+    [InlineData("###", "")]
+    public void FuzzySearchReturnsOnlyTheClosestLevel(string query, string expected)
+    {
+        var all = new[] { "Arial 3.5 mm Ctr Bot", "Arial 0.5 mm Ctr Bot", "Civil-Title", "桥梁_标注" };
+        Assert.Equal(expected, string.Join("|", FuzzySearch.Filter(all, x => x, query)));
+    }
+
+    [Fact]
+    public void FuzzySearchDoesNotAssembleAMatchAcrossTemplateFolders()
+    {
+        var paths = new[] { @"Linear\Boundaries\BNDY_Commencing Line", @"Linear\Curb\Road_Curb_Flowline" };
+        Assert.Equal(new[] { paths[1] }, FuzzySearch.Filter(paths, x => x, "road cl"));
+    }
+
     static (double, double)[] L(double x0, double y0, double x1, double y1) => new[] { (x0, y0), (x1, y1) };
 
     [Fact]

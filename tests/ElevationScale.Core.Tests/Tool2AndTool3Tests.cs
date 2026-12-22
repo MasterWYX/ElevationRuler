@@ -60,6 +60,24 @@ public class Tool2AndTool3Tests
     }
 
     [Fact]
+    public void ByLayerUsesActiveLayerUntilOneIsChosen()
+    {
+        var host = new FakeHost { ActiveModel = "Default" };
+        var models = Models();
+        var t2 = new Tool2Controller(host) { Definition = Def1(), ActiveLayer = "Road" };
+        t2.ModelSelection.Initialize(models, "Default");
+        var line = MakeLine(1, new[] { 0.0, 2.0, 0 }, new[] { 0.0, 8.0, 0 });
+        t2.Start(ConvertModeKind.ByLayer, models, new[] { line });
+        Assert.Equal("Road", t2.EffectiveLayer);
+        Assert.Single(t2.Candidates);
+
+        t2.SelectedLayer = "Edge";
+        t2.Start(ConvertModeKind.ByLayer, models, new[] { line });
+        Assert.Empty(t2.Candidates);
+        Assert.Contains(Messages.Format("V-06"), host.StatusLog);
+    }
+
+    [Fact]
     public void TC_T2_10_12_14_31_GroupBaseIncludesInvalidUnexcluded_CrossDedup_AndParamChangeInvalidatesS5()
     {
         var host = new FakeHost { ActiveModel = "Default" };
