@@ -22,8 +22,9 @@ namespace ElevationScale.Ord.Tools
         static readonly string[] BaseLabels = { "逐线取小坐标端", "整组取小坐标端", "逐线取大坐标端", "整组取大坐标端" };
 
         Tool2Controller _ctrl;
-        AxisPopupForm _axisPopup;
         TextBox _e0Box;
+        readonly PreviewLayer _lines = new PreviewLayer(), _crosses = new PreviewLayer(), _rulers = new PreviewLayer();
+        int _revision;   // 候选、参数或阶段变化后递增，使各预览层重建
 
         protected override void OnToolStart()
         {
@@ -97,11 +98,7 @@ namespace ElevationScale.Ord.Tools
 
             panel.AddCombo("转换模式", ModeLabels, FormatMode(_ctrl.Mode), v =>
             {
-                var nextMode = ParseMode(v);
-                if (nextMode == _ctrl.Mode) return;
-                _ctrl.Start(nextMode, Host.EnumerateModelDescriptors(), null);
-                Remember();
-                RebuildSettingsUi(restartCollection: true);
+                SetMode(v);
             });
 
             if (_ctrl.Mode == ConvertModeKind.ByLayer)
@@ -155,13 +152,7 @@ namespace ElevationScale.Ord.Tools
                     });
             }
 
-            panel.AddCombo("高程基准点", BaseLabels, FormatBase(_ctrl.BaseMode), v =>
-            {
-                _ctrl.BaseMode = ParseBase(v);
-                _ctrl.OnResultParameterChanged();
-                Remember();
-                RefreshPromptAndAxisMenu();
-            });
+            panel.AddCombo("高程基准点", BaseLabels, FormatBase(_ctrl.BaseMode), SetBase);
 
             _e0Box = panel.AddNumber("基准高程(m)", () => _ctrl.BaseElevation, v =>
             {
@@ -215,7 +206,48 @@ namespace ElevationScale.Ord.Tools
             return null;
         }
 
-        protected override bool OnDataButton(DgnButtonEvent ev)
+        protected override bool CanBoxSelect => _ctrl?.Stage == "SEL";
+
+        protected override void OnBox(BoxSelector box, Viewport vp)
+        {
+            var models = Host.EnumerateModelDescriptors();
+            _ctrl.BoxSelectInSelectionStage(DgnLineCollector.CollectInBox(models, box, vp), models);
+            RefreshPromptAndAxisMenu();
+        }
+
+        protected override IReadOnlyList<OptionGroup> ArrowOptions()
+        {
+            var basis = new OptionGroup
+            {
+                Title = "高程基准点", Labels = BaseLabels, Current = Array.IndexOf(BaseLabels, FormatBase(_ctrl.BaseMode)),
+                Apply = i => { SetBase(BaseLabels[i]); RebuildSettingsUi(restartCollection: false); },
+            };
+            if (_ctrl.Stage == "S4" || _ctrl.Stage == "S5") return new[] { basis };
+            return new[]
+            {
+                new OptionGroup { Title = "转换模式", Labels = ModeLabels, Current = Array.IndexOf(ModeLabels, FormatMode(_ctrl.Mode)), Apply = i => SetMode(ModeLabels[i]) },
+                basis,
+            };
+        }
+
+        void SetMode(string label)
+        {
+            var next = ParseMode(label);
+            if (next == _ctrl.Mode) return;
+            _ctrl.Start(next, Host.EnumerateModelDescriptors(), null);
+            Remember();
+            RebuildSettingsUi(restartCollection: true);
+        }
+
+        void SetBase(string label)
+        {
+            _ctrl.BaseMode = ParseBase(label);
+            _ctrl.OnResultParameterChanged();
+            Remember();
+            RefreshPromptAndAxisMenu();
+        }
+
+        protected override bool OnData(DgnButtonEvent ev)
         {
             var models = Host.EnumerateModelDescriptors();
             var hit = Pick(ev, resolveRuler: false);
@@ -231,7 +263,6 @@ namespace ElevationScale.Ord.Tools
             else if (_ctrl.Stage == "AXIS")
             {
                 _ctrl.ConfirmAxisFromMenu(models);
-                HideAxisPopup();
             }
             else if (_ctrl.Stage == "S4")
             {
@@ -266,9 +297,8 @@ namespace ElevationScale.Ord.Tools
             return true;
         }
 
-        protected override bool OnResetButton(DgnButtonEvent ev)
+        protected override bool OnReset(DgnButtonEvent ev)
         {
-            HideAxisPopup();
             if (_ctrl.HandleRightReset(Host.EnumerateModelDescriptors()))
             {
                 ExitTool();
@@ -278,9 +308,15 @@ namespace ElevationScale.Ord.Tools
             return true;
         }
 
-        protected override bool OnArrowKey(Keys key)
+        protected override bool OnStageKey(Keys key)
         {
             if (_ctrl?.Stage != "AXIS") return false;
+            if (key == Keys.Enter)
+            {
+                _ctrl.ConfirmAxisFromMenu(Host.EnumerateModelDescriptors());
+                RefreshPromptAndAxisMenu();
+                return true;
+            }
             int delta = key == Keys.Up || key == Keys.Left ? -1 : 1;
             _ctrl.CycleAxisOption(delta);
             RefreshPromptAndAxisMenu();
@@ -304,74 +340,126 @@ namespace ElevationScale.Ord.Tools
             RefreshPromptAndAxisMenu();
         }
 
-        protected override void OnDynamicFrame(DgnButtonEvent ev)
+        protected override void OnDynamics(DgnButtonEvent ev)
         {
             if (_ctrl == null) return;
-            string active = Host.ActiveModel;
-            Preview.HighlightCandidates(_ctrl.Candidates.Where(c => c.TargetModel == active));
+            string active = Host.ActiveModel, rev = _revision + "|" + active;
+            _lines.Draw(rev, () => Preview.Candidates(_ctrl.Candidates.Where(c => c.TargetModel == active)));
 
             if (_ctrl.Stage == "S4")
             {
-                Preview.BaseCrossMarkers(_ctrl.GetBaseCrossMarkerPoints(active));
+                var first = _ctrl.Candidates.FirstOrDefault(c => c.TargetModel == active);
+                if (first != null)
+                    _crosses.Draw(rev + "|" + Preview.ScaleKey(first.StartPt), () => Preview.CrossMarkers(_ctrl.GetBaseCrossMarkerPoints(active)));
             }
             else if (_ctrl.Stage == "S5" && _ctrl.LockedAxis.HasValue && _ctrl.Definition != null)
             {
                 try
                 {
-                    bool isGroup = _ctrl.BaseMode == BaseMode.MinGroup || _ctrl.BaseMode == BaseMode.MaxGroup;
-                    bool useMax = _ctrl.BaseMode == BaseMode.MaxGroup || _ctrl.BaseMode == BaseMode.MaxPerLine;
-                    double? gb = isGroup ? _ctrl.ComputeGroupBase(active) : null;
-                    int ax = (int)_ctrl.LockedAxis.Value;
-                    foreach (var c in _ctrl.GetPreviewCandidates(active))
-                    {
-                        var (s, e) = LineToRuler.Centerline(c.StartPt, c.EndPt, _ctrl.LockedAxis.Value);
-                        double c0 = isGroup && gb.HasValue ? gb.Value : LineToRuler.PerLineBase(c.StartPt[ax], c.EndPt[ax], useMax);
-                        var inst = RulerFactory.Create(_ctrl.Definition, _ctrl.LockedAxis.Value, s, e, c0, _ctrl.BaseElevation, _ctrl.VerticalScale, _ctrl.Offset, SourceTool.Tool2, _ctrl.BaseMode, "preview");
-                        Preview.Instance(inst, null);
-                    }
+                    if (_previewRevision != _revision) { _preview = BuildPreviewInstances(active); _previewRevision = _revision; }
+                    if (_preview.Count > 0)
+                        _rulers.Draw(rev + "|" + Preview.DetailKey(_preview[0]), () =>
+                        {
+                            var els = Preview.RulerElements(_preview, out bool simplified);
+                            if (simplified) CursorHud.Notify(Preview.SimplifiedNotice);
+                            return els;
+                        });
                 }
                 catch (Exception)
                 {
                     // T2-PREV-08C 异常兜底：清除预览、返回 S4 并提示 V-03
                     Preview.Clear();
                     _ctrl.OnResultParameterChanged();
+                    RefreshPromptAndAxisMenu();
                     Host.Status(Messages.Format("V-03"));
                 }
             }
         }
 
+        List<RulerInstance> _preview = new List<RulerInstance>();
+        int _previewRevision = -1;
+
+        List<RulerInstance> BuildPreviewInstances(string active)
+        {
+            bool isGroup = _ctrl.BaseMode == BaseMode.MinGroup || _ctrl.BaseMode == BaseMode.MaxGroup;
+            bool useMax = _ctrl.BaseMode == BaseMode.MaxGroup || _ctrl.BaseMode == BaseMode.MaxPerLine;
+            double? gb = isGroup ? _ctrl.ComputeGroupBase(active) : null;
+            var axis = _ctrl.LockedAxis.Value;
+            int ax = (int)axis;
+            return _ctrl.GetPreviewCandidates(active).Select(c =>
+            {
+                var (s, e) = LineToRuler.Centerline(c.StartPt, c.EndPt, axis);
+                double c0 = isGroup && gb.HasValue ? gb.Value : LineToRuler.PerLineBase(c.StartPt[ax], c.EndPt[ax], useMax);
+                return RulerFactory.Create(_ctrl.Definition, axis, s, e, c0, _ctrl.BaseElevation, _ctrl.VerticalScale, _ctrl.Offset,
+                    SourceTool.Tool2, _ctrl.BaseMode, "preview");
+            }).ToList();
+        }
+
         void RefreshPromptAndAxisMenu()
         {
             if (_ctrl == null) return;
+            _revision++;
             Host.Prompt(_ctrl.CurrentCursorPrompt());
             if (_ctrl.Stage == "AXIS" && _ctrl.AxisOptions.Count > 0)
             {
-                if (_axisPopup == null || _axisPopup.IsDisposed) _axisPopup = new AxisPopupForm();
-                var labels = _ctrl.AxisOptions.Select(a =>
-                    $"{a} 轴（{_ctrl.ValidCandidates(new[] { Host.ActiveModel }, a).Count()} 条）").ToList();
-                _axisPopup.ShowOptions(labels, _ctrl.AxisOptionIndex, Cursor.Position);
+                var active = new[] { Host.ActiveModel };
+                CursorHud.SetOptions(new OptionGroup
+                {
+                    Title = "统一轴向",
+                    Labels = _ctrl.AxisOptions.Select(a => $"{a} 轴（{_ctrl.ValidCandidates(active, a).Count()} 条）").ToList(),
+                }, _ctrl.AxisOptionIndex);
             }
-            else HideAxisPopup();
+            else CancelOptions();
         }
-
-        void HideAxisPopup()
-        {
-            if (_axisPopup != null && !_axisPopup.IsDisposed && _axisPopup.Visible)
-                _axisPopup.Hide();
-        }
-
-        protected override void ClearTransients()
-        {
-            HideAxisPopup();
-            _axisPopup?.Dispose();
-            _axisPopup = null;
-            base.ClearTransients();
-        }
-
         static ConvertModeKind ParseMode(string s) => s == ModeLabels[1] ? ConvertModeKind.ByLayer : s == ModeLabels[2] ? ConvertModeKind.BySelectionLayers : ConvertModeKind.BySelection;
         static string FormatMode(ConvertModeKind m) => m == ConvertModeKind.ByLayer ? ModeLabels[1] : m == ConvertModeKind.BySelectionLayers ? ModeLabels[2] : ModeLabels[0];
         static BaseMode ParseBase(string s) => s == BaseLabels[0] ? BaseMode.MinPerLine : s == BaseLabels[2] ? BaseMode.MaxPerLine : s == BaseLabels[3] ? BaseMode.MaxGroup : BaseMode.MinGroup;
         static string FormatBase(BaseMode m) => m == BaseMode.MinPerLine ? BaseLabels[0] : m == BaseMode.MaxPerLine ? BaseLabels[2] : m == BaseMode.MaxGroup ? BaseLabels[3] : BaseLabels[1];
+    }
+
+    internal static class BoxFilter
+    {
+        /// <summary>活动 Model 及已显示参考中范围落在框内的图元。</summary>
+        public static IEnumerable<(Element Element, DgnModelRef ModelRef)> Elements(BoxSelector box, Viewport vp)
+        {
+            var root = Session.Instance.GetActiveDgnModel();
+            return root == null ? Enumerable.Empty<(Element, DgnModelRef)>() : Elements(root, root, DTransform3d.Identity, box, vp, new HashSet<IntPtr>());
+        }
+
+        static IEnumerable<(Element, DgnModelRef)> Elements(DgnModel root, DgnModelRef mr, DTransform3d tf, BoxSelector box, Viewport vp, HashSet<IntPtr> visited)
+        {
+            if (mr == null || !visited.Add(mr.GetNative())) yield break;
+            var dm = mr.GetDgnModel();
+            if (dm != null)
+            {
+                var levels = dm.GetLevelCache();
+                foreach (Element el in dm.GetGraphicElements())
+                {
+                    if (el == null || el.IsDeleted || el.IsInvisible) continue;
+                    var lv = levels.GetLevel(el.LevelId);
+                    if (lv == null || !lv.Display || lv.Frozen || !MayAccept(el, tf, box, vp)) continue;
+                    yield return (el, mr);
+                }
+            }
+            var atts = mr.GetDgnAttachments();
+            if (atts == null) yield break;
+            foreach (DgnAttachment att in atts)
+            {
+                if (att == null || !att.IsDisplayed || att.IsMissingFile || att.IsMissingModel) continue;
+                att.GetTransformToParent(out DTransform3d child, !root.Is3d);
+                foreach (var x in Elements(root, att, DTransform3d.Multiply(tf, child), box, vp, visited)) yield return x;
+            }
+        }
+
+        public static bool MayAccept(Element el, DTransform3d toRoot, BoxSelector box, Viewport vp)
+        {
+            if (!(el is DisplayableElement d) || d.CalcElementRange(out DRange3d r) != StatusInt.Success) return false;
+            var c = new DPoint3d[8];
+            for (int i = 0; i < 8; i++)
+                toRoot.Multiply(out c[i], new DPoint3d((i & 1) == 0 ? r.Low.X : r.High.X, (i & 2) == 0 ? r.Low.Y : r.High.Y, (i & 4) == 0 ? r.Low.Z : r.High.Z));
+            var v = vp.ActiveToView(c);
+            return box.MayAccept(v.Min(p => p.X), v.Min(p => p.Y), v.Max(p => p.X), v.Max(p => p.Y));
+        }
     }
 
     /// <summary>DGN / 参考线元收集器（含嵌套参考变换、图层名称与 Civil 识别）。</summary>
@@ -440,6 +528,19 @@ namespace ElevationScale.Ord.Tools
             return res;
         }
 
+        /// <summary>框选：先用图元范围筛掉框外对象，再对剩余对象提取几何并按实际线段判定。</summary>
+        public static List<LineCandidate> CollectInBox(IReadOnlyList<ModelDescriptor> allModels, BoxSelector box, Viewport vp)
+        {
+            var root = Session.Instance.GetActiveDgnModel();
+            var res = new List<LineCandidate>();
+            if (root == null) return res;
+            int id = allModels.FirstOrDefault(x => x.Name == root.ModelName)?.InternalId ?? 1;
+            CollectInModelRef(root, root, root.ModelName, id, DTransform3d.Identity, "", "", null, res, new HashSet<IntPtr>(),
+                (el, tf) => BoxFilter.MayAccept(el, tf, box, vp));
+            return res.Where(c => c.SubElements.Count == 0 ||
+                box.AcceptsPolyline(RulerFrame.ToView(c.SubElements.SelectMany(s => s), vp, root))).ToList();
+        }
+
         static void CollectInModelRef(
             DgnModel targetRoot,
             DgnModelRef currentRef,
@@ -450,7 +551,8 @@ namespace ElevationScale.Ord.Tools
             string attDisplay,
             HashSet<string> targetLayers,
             List<LineCandidate> output,
-            HashSet<IntPtr> visited)
+            HashSet<IntPtr> visited,
+            Func<Element, DTransform3d, bool> filter = null)
         {
             if (currentRef == null || !visited.Add(currentRef.GetNative())) return;
             var dm = currentRef.GetDgnModel();
@@ -464,6 +566,7 @@ namespace ElevationScale.Ord.Tools
                     var lh = cache.GetLevel(el.LevelId);
                     if (lh == null || !lh.Display || lh.Frozen) continue;
                     if (targetLayers != null && !targetLayers.Contains(lh.Name)) continue;
+                    if (filter != null && !filter(el, toRootUor)) continue;
                     var c = BuildCandidate(el, targetRoot, targetModelName, targetModelId, toRootUor, attPath, attDisplay, lh.Name, rulerMembers);
                     if (c != null) output.Add(c);
                 }
@@ -480,7 +583,7 @@ namespace ElevationScale.Ord.Tools
                         ? ElementIdUtil.ToLong(att.GetElementId()).ToString(CultureInfo.InvariantCulture)
                         : attPath + "/" + ElementIdUtil.ToLong(att.GetElementId()).ToString(CultureInfo.InvariantCulture);
                     string disp = string.IsNullOrEmpty(attDisplay) ? (att.AttachFileName ?? att.LogicalName ?? "Ref") : attDisplay;
-                    CollectInModelRef(targetRoot, att, targetModelName, targetModelId, combined, nextPath, disp, targetLayers, output, visited);
+                    CollectInModelRef(targetRoot, att, targetModelName, targetModelId, combined, nextPath, disp, targetLayers, output, visited, filter);
                 }
             }
             catch (Exception) { }

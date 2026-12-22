@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Bentley.DgnPlatformNET;
 using ElevationScale.Core;
+using ElevationScale.Core.Host;
 using ElevationScale.Core.Tools;
 using ElevationScale.Ord.Templates;
 using ElevationScale.Ord.UI;
@@ -19,6 +20,81 @@ namespace ElevationScale.Ord.Tools
         readonly string _key; // tool5_sync / tool5_replace / tool6 / tool8
         Tool5Controller _t5;
         Tool6And8Controller _t68;
+        readonly SelectionFrames _frames = new SelectionFrames();
+
+        static readonly string[] AllScopes = { "选择集", "选择集对应的标尺样式", "所有高程标尺" };
+        List<RulerRecord> Selected => IsTool5 ? _t5?.SelectedRulers : _t68?.SelectedRulers;
+        string Stage => IsTool5 ? _t5?.Stage : _t68?.Stage;
+        string[] ScopeLabels => IsTool5 && _t5.IsReplace ? AllScopes.Take(2).ToArray() : AllScopes;
+
+        void SetScope(int index)
+        {
+            var models = Host.EnumerateModelDescriptors();
+            if (IsTool5)
+            {
+                _t5.Scope = (RangeScopeKind)index;
+                Remember();
+                _t5.Start(_t5.IsReplace, models, LibraryProvider.Current, _t5.ReplaceTarget?.DefinitionId);
+            }
+            else
+            {
+                _t68.Scope = (RangeScopeKind)index;
+                Remember();
+                _t68.Start(models);
+            }
+            RebuildPanel();
+            RefreshPrompt();
+        }
+
+        void SetReplace(bool replace)
+        {
+            if (replace != _t5.IsReplace) new ScopeTool(replace ? "tool5_replace" : "tool5_sync").InstallTool();
+        }
+
+        protected override IReadOnlyList<OptionGroup> ArrowOptions()
+        {
+            if (Stage != "S1" && Stage != "RANGE") return Array.Empty<OptionGroup>();
+            var scope = new OptionGroup
+            {
+                Title = IsTool5 ? (_t5.IsReplace ? "替代范围" : "同步范围") : _t68.IsDelete ? "删除范围" : "打散范围",
+                Labels = ScopeLabels, Current = (int)(IsTool5 ? _t5.Scope : _t68.Scope), Apply = SetScope,
+            };
+            if (!IsTool5) return new[] { scope };
+            return new[] { new OptionGroup { Title = "操作模式", Labels = new[] { "同步", "替代" }, Current = _t5.IsReplace ? 1 : 0, Apply = i => SetReplace(i == 1) }, scope };
+        }
+
+        bool Eligible(RulerRecord r) => r.Model == Host.ActiveModel && (IsTool5 ? r.Assessment.Editable : r.Assessment.DeleteEligible);
+
+        protected override bool CanBoxSelect => Stage == "S1";
+
+        protected override void OnBox(BoxSelector box, Viewport vp)
+        {
+            string text = RulerIndex.AddFromBox(Host, box, vp, Selected, Eligible);
+            RefreshPrompt();
+            Host.Status(text);
+        }
+
+        /// <summary>S1 点选：再次点击已选标尺则移出；点在空白处不提示错误。</summary>
+        void PickInS1(DgnButtonEvent ev)
+        {
+            var hit = Pick(ev);
+            if (hit.Ruler == null && hit.IsBlank) return;
+            if (hit.Ruler == null || !Eligible(hit.Ruler))
+            {
+                Host.Status(IsTool5
+                    ? Messages.Format("V-73", new Dictionary<string, object> { ["原因"] = Tool4Controller.NonEditableReason(hit.Ruler) })
+                    : $"该标尺不可{(_t68.IsDelete ? "删除" : "打散")}：{Tool4Controller.NonEditableReason(hit.Ruler)}");
+                return;
+            }
+            bool removed = Selected.RemoveAll(hit.Ruler.SameLocalInstance) > 0;
+            if (!removed) Selected.Add(hit.Ruler);
+            Host.Status($"{(removed ? "已移除" : "已加入")} 1 条标尺（共 {Selected.Count} 条）");
+        }
+
+        protected override void OnDynamics(DgnButtonEvent ev)
+        {
+            if (Selected != null) _frames.Draw(Selected);
+        }
 
         public ScopeTool(string key) { _key = key; }
 
@@ -88,24 +164,8 @@ namespace ElevationScale.Ord.Tools
 
             if (IsTool5)
             {
-                panel.AddCombo("操作方式", new[] { "同步", "替代" }, _t5.IsReplace ? "替代" : "同步", v =>
-                {
-                    bool nextRep = v == "替代";
-                    if (nextRep == _t5.IsReplace) return;
-                    new ScopeTool(nextRep ? "tool5_replace" : "tool5_sync").InstallTool();
-                });
-
-                var scopes = _t5.IsReplace
-                    ? new[] { "选择集", "选择集对应的标尺样式" }
-                    : new[] { "选择集", "选择集对应的标尺样式", "所有高程标尺" };
-                panel.AddCombo(_t5.IsReplace ? "替代范围" : "同步范围", scopes, scopes[(int)_t5.Scope], v =>
-                {
-                    _t5.Scope = (RangeScopeKind)Array.IndexOf(scopes, v);
-                    Remember();
-                    _t5.Start(_t5.IsReplace, Host.EnumerateModelDescriptors(), LibraryProvider.Current, _t5.ReplaceTarget?.DefinitionId);
-                    RebuildPanel();
-                    RefreshPrompt();
-                });
+                panel.AddCombo("操作模式", new[] { "同步", "替代" }, _t5.IsReplace ? "替代" : "同步", v => SetReplace(v == "替代"));
+                panel.AddCombo(_t5.IsReplace ? "替代范围" : "同步范围", ScopeLabels, ScopeLabels[(int)_t5.Scope], v => SetScope(Array.IndexOf(AllScopes, v)));
 
                 if (_t5.ShowsModelSelection)
                 {
@@ -146,15 +206,7 @@ namespace ElevationScale.Ord.Tools
             else
             {
                 // T6-13 严格字段顺序：删除范围 →（Model选择）→ 保留标尺中心线 → 元素模板过滤器 → 元素模板；Tool 8 不含后三项（T8-02）
-                var scopes = new[] { "选择集", "选择集对应的标尺样式", "所有高程标尺" };
-                panel.AddCombo(_t68.IsDelete ? "删除范围" : "打散范围", scopes, scopes[(int)_t68.Scope], v =>
-                {
-                    _t68.Scope = (RangeScopeKind)Array.IndexOf(scopes, v);
-                    Remember();
-                    _t68.Start(Host.EnumerateModelDescriptors());
-                    RebuildPanel();
-                    RefreshPrompt();
-                });
+                panel.AddCombo(_t68.IsDelete ? "删除范围" : "打散范围", AllScopes, AllScopes[(int)_t68.Scope], v => SetScope(Array.IndexOf(AllScopes, v)));
 
                 if (_t68.ShowsModelSelection)
                 {
@@ -210,8 +262,13 @@ namespace ElevationScale.Ord.Tools
             }
         }
 
-        protected override bool OnDataButton(DgnButtonEvent ev)
+        protected override bool OnData(DgnButtonEvent ev)
         {
+            if (Stage == "S1")
+            {
+                PickInS1(ev);
+                return true;
+            }
             if (IsTool5)
             {
                 if (_t5.Stage == "RANGE" || _t5.Stage == "S2")
@@ -219,38 +276,13 @@ namespace ElevationScale.Ord.Tools
                     _t5.Execute(Host.EnumerateModelDescriptors(), LibraryProvider.Current);
                     Preview.Clear();
                 }
-                else if (_t5.Stage == "S1")
-                {
-                    var hit = Pick(ev);
-                    if (hit.Ruler != null && hit.Ruler.Assessment.Editable && hit.Ruler.Model == Host.ActiveModel)
-                    {
-                        if (_t5.SelectedRulers.RemoveAll(hit.Ruler.SameLocalInstance) == 0) _t5.SelectedRulers.Add(hit.Ruler);
-                        Preview.Highlight(_t5.SelectedRulers);
-                    }
-                    else if (!hit.IsBlank)
-                    {
-                        Host.Status(Messages.Format("V-73", new Dictionary<string, object> { ["原因"] = Tool4Controller.NonEditableReason(hit.Ruler) }));
-                    }
-                }
             }
             else
             {
                 if (_t68.Stage == "RANGE")
                 {
                     OpenConfirmAndRunIfAccepted(Host.EnumerateModelDescriptors());
-                }
-                else if (_t68.Stage == "S1")
-                {
-                    var hit = Pick(ev);
-                    if (hit.Ruler != null && hit.Ruler.Assessment.DeleteEligible && hit.Ruler.Model == Host.ActiveModel)
-                    {
-                        if (_t68.SelectedRulers.RemoveAll(hit.Ruler.SameLocalInstance) == 0) _t68.SelectedRulers.Add(hit.Ruler);
-                        Preview.Highlight(_t68.SelectedRulers);
-                    }
-                    else if (!hit.IsBlank)
-                    {
-                        Host.Status(Messages.Format("V-73", new Dictionary<string, object> { ["原因"] = Tool4Controller.NonEditableReason(hit.Ruler) }));
-                    }
+                    if (_t68.Stage == "EXIT") { ExitTool(); return true; }
                 }
             }
 
@@ -258,7 +290,7 @@ namespace ElevationScale.Ord.Tools
             return true;
         }
 
-        protected override bool OnResetButton(DgnButtonEvent ev)
+        protected override bool OnReset(DgnButtonEvent ev)
         {
             var models = Host.EnumerateModelDescriptors();
             if (IsTool5)
@@ -293,7 +325,7 @@ namespace ElevationScale.Ord.Tools
             if (!_t68.RequestOpenConfirmDialog(models, out var cands)) return;
 
             // V-131-E：仅高亮活动 Model 中待处理标尺
-            Preview.Highlight(cands.Where(r => r.Model == Host.ActiveModel && r.Assessment.DeleteEligible));
+            Preview.Redraw(Preview.RulerFrames(cands.Where(r => r.Assessment.DeleteEligible)).ToList());
             using (var dlg = new RemovalConfirmDialog(
                 _t68.IsDelete,
                 cands,
@@ -323,11 +355,7 @@ namespace ElevationScale.Ord.Tools
             }
             else if (_t68 != null)
             {
-                string id = _t68.Scope == RangeScopeKind.AllRulers
-                    ? (_t68.IsDelete ? "V-137" : "V-146")
-                    : (_t68.IsDelete ? "V-130" : "V-140");
-                if (Messages.All.ContainsKey(id))
-                    Host.Prompt(Messages.Format(id));
+                Host.Prompt(_t68.CurrentCursorPrompt());
             }
         }
     }

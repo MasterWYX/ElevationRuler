@@ -129,6 +129,10 @@ namespace ElevationScale.UI
             _notice.Padding = new Padding(6, 0, 6, 0);
             _notice.ForeColor = Color.Firebrick;
 
+            TreeHighlight.Attach(_tree, n => n.Tag is RulerDefinition d && _multiIds.Count > 1 && _multiIds.Contains(d.DefinitionId));
+            if (mode == Mode.Normal && _params.FirstTextStyleKey != null)
+                foreach (var draft in _m.Secondary.Values) draft.TextStyle = _params.FirstTextStyleKey;
+
             var leftTreeHost = new Panel { Dock = DockStyle.Fill };
             leftTreeHost.Controls.Add(_tree);
             leftTreeHost.Controls.Add(_emptyLabel);
@@ -410,6 +414,7 @@ namespace ElevationScale.UI
                 n.BackColor = hi ? SystemColors.Highlight : _tree.BackColor;
                 n.ForeColor = hi ? SystemColors.HighlightText : _tree.ForeColor;
             }
+            _tree.Invalidate();
         }
 
         void ShowSelectedNode()

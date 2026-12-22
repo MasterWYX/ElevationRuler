@@ -64,9 +64,10 @@ namespace ElevationScale.Ord
             // TECH-14：保存 DGN 时将当前会话单调最大序号落盘
             FileSaveEvent += (sender, args) => SequenceStore.FlushOnFileSave(Session.Instance.GetActiveDgnFile());
             // TECH-01 / Tool 3 / Tool 2：切换活动 Model 通知
-            ModelChangedEvent += (sender, args) => ActiveModelSwitched?.Invoke();
+            ModelChangedEvent += (sender, args) => { OrdHost.Touch(); ActiveModelSwitched?.Invoke(); };
+            ElementChangedEvent += (sender, args) => OrdHost.Touch();
             // Tool 7 Preview Undo/Redo 侦测
-            UndoRedoFinishedEvent += (sender, args) => UndoRedoCompleted?.Invoke();
+            UndoRedoFinishedEvent += (sender, args) => { OrdHost.Touch(); UndoRedoCompleted?.Invoke(); };
             // VIS-07～10 / Tool 2 & Tool 6/8 显示状态变化通知
             LevelChangeEvent += (sender, args) => DisplayStateChanged?.Invoke();
             LevelMaskPostChangeEvent += (sender, args) => DisplayStateChanged?.Invoke();
@@ -166,7 +167,7 @@ namespace ElevationScale.Ord
                 return;
             }
             HostToolSettingsAdapter.CloseCurrent();
-            CursorTipOverlay.ShowText(null);
+            CursorHud.Clear();
             try { Session.Instance.Keyin("choose element"); } catch (Exception) { } // 退出当前其他交互工具（T1-15）
 
             var form = new ManagerForm(

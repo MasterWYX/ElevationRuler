@@ -1,0 +1,29 @@
+# 真实鼠标扫动：绘制 30 m 标尺、缩短延长、打断
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -4 -4 60 36
+front
+wait 1500
+keyin ELEVSCALE DRAW
+wait 900
+dp 20 32 0
+wait 200
+dp 10 0 0
+wait 200
+sweep 11 5 0 12 30 0 40
+wait 300
+stats
+dp 10 30 0
+wait 600
+keyin ELEVSCALE EDIT se
+wait 900
+dp 10.03 20.5 0
+wait 200
+reset
+wait 200
+dp 10.03 29.5 0
+wait 200
+sweep 12 29 0 13 8 0 40
+wait 300
+stats
+state

@@ -64,6 +64,10 @@ namespace ElevationScale.Core.Tools
             Stage = "S1";
         }
 
+        public string CurrentCursorPrompt() => Stage == "RANGE"
+            ? "左键确认范围，右键退出"
+            : Messages.Format(IsDelete ? "V-130" : "V-140");
+
         public List<RulerRecord> ResolveScopeCandidates(IReadOnlyList<ModelDescriptor> allModels)
         {
             if (Scope == RangeScopeKind.AllRulers)

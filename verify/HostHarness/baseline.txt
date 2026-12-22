@@ -1,0 +1,63 @@
+# 基线：复现卡顿与“非本模块创建”误报
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -5 -10 95 40
+grid 25
+wait 500
+keyin ELEVSCALE LINE
+wait 1500
+state
+forms
+dp 0 10 0
+wait 300
+state
+dp 3 10 0
+dp 6 10 0
+wait 300
+state
+drag 8 -2 0 40 22 0
+wait 500
+state
+reset
+wait 400
+state
+dp 50 30 0
+wait 400
+state
+frames 20
+zooms 10
+combo 逐线取小坐标端
+wait 300
+dp 50 30 0
+wait 400
+state
+frames 20
+zooms 10
+dp 50 30 0
+wait 3000
+state
+rulers
+keyin ELEVSCALE EDIT se
+wait 1000
+state
+dp 50 35 0
+wait 300
+state
+dp 0 10 0
+wait 300
+state
+dp 3.05 10.5 0
+wait 300
+state
+keyin ELEVSCALE DELETE
+wait 1000
+forms
+dp 0 10 0
+wait 300
+state
+reset
+wait 1500
+forms
+click 取消
+wait 500
+state

@@ -1,0 +1,116 @@
+# 其余工具：绘制、打断、非构造、正交、打散、同步、管理器；含性能复测与实景截图
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -5 -10 95 40
+grid 14
+line 60 0 0 66 4 0
+line 60 10 0 66 14 0
+wait 500
+front
+wait 1500
+keyin ELEVSCALE LINE
+wait 1000
+drag -2 -2 0 41 22 0
+wait 400
+reset
+wait 300
+combo 逐线取小坐标端
+dp 50 35 0
+wait 500
+state
+frames 40
+zooms 20
+move 45 15 0
+wait 900
+hud
+screen C:\Users\WYX\AppData\Local\Temp\ERH\s5.png
+dp 50 35 0
+wait 2500
+state
+keyin ELEVSCALE DRAW
+wait 1000
+forms
+dp 80 30 0
+wait 200
+key Down
+wait 300
+hud
+key Down
+wait 200
+key Enter
+wait 400
+state
+dp 50 2 0
+wait 200
+move 50 20 0
+wait 900
+hud
+screen C:\Users\WYX\AppData\Local\Temp\ERH\draw.png
+dp 50 20 0
+wait 800
+state
+keyin ELEVSCALE EDIT br
+wait 800
+dp 50.03 9.5 0
+wait 300
+state
+dp 50 8 0
+wait 200
+dp 50 12 0
+wait 300
+state
+dp 80 30 0
+wait 800
+state
+keyin ELEVSCALE EDIT np
+wait 800
+dp 50.03 5.5 0
+wait 300
+state
+forms
+reset
+wait 300
+keyin ELEVSCALE ORTHO
+wait 1200
+forms
+drag 58 -2 0 70 16 0
+wait 400
+state
+hud
+reset
+wait 400
+state
+hud
+dp 80 30 0
+wait 1000
+state
+keyin ELEVSCALE EXPLODE
+wait 900
+forms
+screen C:\Users\WYX\AppData\Local\Temp\ERH\explode.png
+drag -2 -2 0 2 22 0
+wait 300
+state
+reset
+wait 1200
+shot Removal C:\Users\WYX\AppData\Local\Temp\ERH\explode_dlg.png
+click 确认打散
+wait 1500
+state
+keyin ELEVSCALE SYNC
+wait 900
+forms
+drag 2 -2 0 8 22 0
+wait 300
+reset
+wait 400
+state
+hud
+dp 80 30 0
+wait 1200
+state
+rulers
+keyin ELEVSCALE MANAGER
+wait 2000
+shot ManagerForm C:\Users\WYX\AppData\Local\Temp\ERH\manager.png
+forms

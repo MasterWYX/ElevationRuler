@@ -1,0 +1,93 @@
+# 交互改版验收：提示、方向键与回车、框选、性能、误报、对话框
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -5 -10 95 40
+grid 25
+line 0 30 0 20 30 0
+wait 500
+front
+wait 1500
+keyin ELEVSCALE LINE
+wait 1200
+hud
+key Down
+wait 300
+hud
+key Escape
+wait 600
+state
+keyin ELEVSCALE LINE
+wait 1000
+# 窗选：两种轴向同时入选，应出现轴向菜单；下移后回车锁定
+drag -2 -2 0 40 32 0
+wait 500
+state
+hud
+key Down
+wait 300
+hud
+key Enter
+wait 400
+state
+hud
+dp 50 35 0
+wait 400
+state
+frames 20
+combo 逐线取小坐标端
+wait 300
+dp 50 35 0
+wait 400
+state
+frames 30
+zooms 20
+hud
+dp 50 35 0
+wait 3000
+state
+count
+keyin ELEVSCALE EDIT se
+wait 800
+dp 50 35 0
+wait 200
+hud
+# 标尺右半格内部空白处
+dp 3.03 10.4 0
+wait 300
+state
+hud
+drag -2 -2 0 40 25 0
+wait 500
+state
+hud
+frames 20
+key Down
+wait 200
+hud
+key Enter
+wait 500
+state
+forms
+keyin ELEVSCALE DELETE
+wait 800
+forms
+drag 40 25 0 28 -2 0
+wait 500
+state
+hud
+reset
+wait 1500
+forms
+shot Removal C:\Users\WYX\AppData\Local\Temp\ERH\confirm.png
+click 确认删除
+wait 2500
+state
+count
+combo 选择集对应的标尺样式
+wait 500
+forms
+click Model选择
+wait 1000
+shot ModelSelect C:\Users\WYX\AppData\Local\Temp\ERH\model.png
+forms
+key Escape

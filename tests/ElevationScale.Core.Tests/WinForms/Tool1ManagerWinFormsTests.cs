@@ -179,7 +179,7 @@ public class Tool1ManagerWinFormsTests
         public void WriteAllTextAtomic(string p, string t) => Text = t;
     }
 
-    static DefinitionLibrary SampleLib(bool writable = true)
+    internal static DefinitionLibrary SampleLib(bool writable = true)
     {
         var defs = new[]
         {

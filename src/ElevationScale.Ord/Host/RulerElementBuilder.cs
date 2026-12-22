@@ -20,6 +20,12 @@ namespace ElevationScale.Ord.Host
         readonly bool _preview;
         DgnTextStyle _style;
         bool _styleResolved, _usedFallback;
+        // 同一标尺的标注字体、字高一致，文字属性可共用；含非 ASCII 字符时字体可能回退，单独构造。
+        TextBlockProperties _tbProps;
+        ParagraphProperties _paraProps;
+        RunProperties _runProps;
+        TextJust _paraJust;
+        bool _propsNonAscii;
 
         public RulerElementBuilder(DgnModel model, RulerInstance inst, bool preview = false)
         {
@@ -86,7 +92,9 @@ namespace ElevationScale.Ord.Host
         {
             if (!_styleResolved)
             {
-                _style = HostTextStyleCatalog.ResolveOrFallback(_inst.Snapshot.TextStyle, _model.GetDgnFile(), out _usedFallback, !_preview);
+                _style = _preview
+                    ? HostTextStyleCatalog.ResolveForPreview(_inst.Snapshot.TextStyle, _model.GetDgnFile())
+                    : HostTextStyleCatalog.ResolveOrFallback(_inst.Snapshot.TextStyle, _model.GetDgnFile(), out _usedFallback, true);
                 _styleResolved = true;
             }
             var style = _style;
@@ -103,26 +111,31 @@ namespace ElevationScale.Ord.Host
                 style.SetProperty(TextStyleProperty.Width, hUor);
             }
 
-            var tbProps = style != null ? new TextBlockProperties(style, _model) : new TextBlockProperties(_model);
-            tbProps.ClearAnnotationScale();
-            tbProps.IsViewIndependent = false;
-
-            var paraProps = style != null ? new ParagraphProperties(style, _model) : new ParagraphProperties(_model);
-            paraProps.Justification = MapJustification(m.Just);
-
-            var runProps = style != null
-                ? new RunProperties(style, _model)
-                : new RunProperties(DgnFontManager.GetDefaultTrueTypeFont(), new DPoint2d(hUor, hUor), _model);
-            runProps.FontSize = new DPoint2d(hUor, hUor);
-            runProps.ClearColorOverride();
-            runProps.ClearHasColorOverride();
-            EnsureUnicodeFont(runProps, m.Text);
-
-            using (var tb = new TextBlock(tbProps, paraProps, runProps, _model))
+            bool nonAscii = HasNonAscii(m.Text);
+            if (_tbProps == null || _paraJust != m.Just || _propsNonAscii != nonAscii)
             {
-                tb.SetProperties(tbProps);
-                tb.SetParagraphPropertiesForAdd(paraProps);
-                tb.SetRunPropertiesForAdd(runProps);
+                var tbProps = style != null ? new TextBlockProperties(style, _model) : new TextBlockProperties(_model);
+                tbProps.ClearAnnotationScale();
+                tbProps.IsViewIndependent = false;
+
+                var paraProps = style != null ? new ParagraphProperties(style, _model) : new ParagraphProperties(_model);
+                paraProps.Justification = MapJustification(m.Just);
+
+                var runProps = style != null
+                    ? new RunProperties(style, _model)
+                    : new RunProperties(DgnFontManager.GetDefaultTrueTypeFont(), new DPoint2d(hUor, hUor), _model);
+                runProps.FontSize = new DPoint2d(hUor, hUor);
+                runProps.ClearColorOverride();
+                runProps.ClearHasColorOverride();
+                EnsureUnicodeFont(runProps, m.Text);
+                _tbProps = tbProps; _paraProps = paraProps; _runProps = runProps; _paraJust = m.Just; _propsNonAscii = nonAscii;
+            }
+
+            using (var tb = new TextBlock(_tbProps, _paraProps, _runProps, _model))
+            {
+                tb.SetProperties(_tbProps);
+                tb.SetParagraphPropertiesForAdd(_paraProps);
+                tb.SetRunPropertiesForAdd(_runProps);
                 tb.SetUserOrigin(W(m.C0, m.V0));
                 tb.SetOrientation(_inst.Axis == Axis.Z
                     ? DMatrix3d.FromColumns(DVector3d.UnitX, DVector3d.UnitZ, new DVector3d(0, -1, 0))
@@ -133,9 +146,10 @@ namespace ElevationScale.Ord.Host
                     var ttf = GetFallbackUnicodeFont();
                     if (ttf != null)
                     {
-                        runProps.Font = ttf;
-                        tb.SetRunPropertiesForAdd(runProps);
+                        _runProps.Font = ttf;
+                        tb.SetRunPropertiesForAdd(_runProps);
                         tb.AppendText(m.Text);
+                        _tbProps = null;
                     }
                 }
                 tb.PerformLayout();
@@ -174,12 +188,16 @@ namespace ElevationScale.Ord.Host
             return warn;
         }
 
+        static bool HasNonAscii(string text)
+        {
+            if (text == null) return false;
+            for (int i = 0; i < text.Length; i++) if (text[i] > 127) return true;
+            return false;
+        }
+
         static void EnsureUnicodeFont(RunProperties run, string text)
         {
-            if (string.IsNullOrEmpty(text)) return;
-            bool nonAscii = false;
-            for (int i = 0; i < text.Length; i++) if (text[i] > 127) { nonAscii = true; break; }
-            if (!nonAscii) return;
+            if (!HasNonAscii(text)) return;
             try
             {
                 var f = run.Font;
@@ -218,14 +236,14 @@ namespace ElevationScale.Ord.Host
         }
 
         /// <summary>SG-25：Fill（实体填充），颜色随层（COLOR_BYLEVEL = 0xFFFFFFFF）。</summary>
-        public static void ApplyFill(Element el)
+        public static void ApplyFill(Element el, uint color = ColorByLevel)
         {
             if (el is ShapeElement sh)
             {
-                sh.AddSolidFill(ColorByLevel, true);
+                sh.AddSolidFill(color, true);
                 return;
             }
-            AreaFillPropertiesEdit.GetAsAreaFillPropertiesEdit(el)?.AddSolidFill(ColorByLevel, true);
+            AreaFillPropertiesEdit.GetAsAreaFillPropertiesEdit(el)?.AddSolidFill(color, true);
         }
 
         /// <summary>TECH-09 / T4-OD-04：利用 Element.IsInvisible 在 Named Group 中隐藏/恢复标注文字。</summary>

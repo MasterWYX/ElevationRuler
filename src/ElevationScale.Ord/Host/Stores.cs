@@ -508,6 +508,22 @@ namespace ElevationScale.Ord.Host
                 (string.IsNullOrEmpty(srcFile) || string.Equals(o.SourceName, srcFile, StringComparison.OrdinalIgnoreCase)));
         }
 
+        static readonly Dictionary<string, DgnTextStyle> PreviewStyles = new Dictionary<string, DgnTextStyle>(StringComparer.Ordinal);
+
+        /// <summary>工具启动时清空，使用户新建或修改的文字样式在下次启动工具后生效。</summary>
+        public static void ResetPreviewStyles() => PreviewStyles.Clear();
+
+        /// <summary>
+        /// 预览逐帧生成文字，不能每次遍历 DGNLib；样式缺失时遍历代价最大，结果同样缓存。
+        /// </summary>
+        public static DgnTextStyle ResolveForPreview(string storedStyleKey, DgnFile file)
+        {
+            string key = (file?.GetFileName() ?? "") + "|" + storedStyleKey;
+            if (!PreviewStyles.TryGetValue(key, out var style))
+                PreviewStyles[key] = style = ResolveOrFallback(storedStyleKey, file, out _, false);
+            return style?.Copy();
+        }
+
         public static DgnTextStyle ResolveOrFallback(string storedStyleKey, DgnFile targetFile, out bool usedFallback, bool allowImport)
         {
             usedFallback = false;

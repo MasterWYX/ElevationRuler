@@ -1,0 +1,74 @@
+﻿# 补测：缩短实际提交、仅标注奇数高程、入库对话框；末尾的 End 仅确认不影响轴向（End 只解除长度锁定）
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -5 -10 95 40
+grid 3
+wait 500
+front
+wait 1500
+keyin ELEVSCALE LINE
+wait 1000
+drag -2 -2 0 40 32 0
+wait 400
+state
+reset
+wait 300
+combo 逐线取小坐标端
+dp 50 35 0
+wait 500
+state
+dp 50 35 0
+wait 2500
+state
+rulers
+keyin ELEVSCALE EDIT se
+wait 800
+dp 0 10.4 0
+wait 400
+state
+reset
+wait 400
+state
+hud
+dp 0 20 0
+wait 500
+state
+hud
+dp 0 14 0
+wait 500
+state
+dp 80 35 0
+wait 1500
+state
+rulers
+keyin ELEVSCALE EDIT od
+wait 800
+forms
+drag -2 -2 0 10 32 0
+wait 400
+state
+reset
+wait 800
+state
+hud
+dp 80 35 0
+wait 1500
+state
+rulers
+keyin ELEVSCALE EDIT in
+wait 1500
+state
+forms
+keyin ELEVSCALE DRAW
+wait 800
+dp 80 30 0
+wait 300
+key Down
+wait 200
+key Enter
+wait 300
+state
+key End
+wait 400
+state
+hud

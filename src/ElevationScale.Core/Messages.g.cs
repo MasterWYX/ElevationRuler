@@ -163,10 +163,25 @@ namespace ElevationScale.Core
             ["V-183"] = new MessageDef { Id = "V-183", Channel = MessageChannel.StatusBar, Text = "参数未修改，标尺无变化", Ref = "T4-NP-04" },
         };
 
+        static readonly HashSet<string> EnumeratedReasons = new HashSet<string> { "V-44", "V-73", "V-119", "V-133", "V-143" };
+
+        /// <summary>PRD 文案表把原因的全部取值列在括号里供查阅；界面只显示实际原因。</summary>
+        static string RuntimeText(string id)
+        {
+            var t = All[id].Text;
+            if (EnumeratedReasons.Contains(id)) return t.Substring(0, t.IndexOf("{原因}", System.StringComparison.Ordinal) + 4);
+            if (id.StartsWith("V-21-", System.StringComparison.Ordinal))
+            {
+                int cut = t.IndexOf(" / ", System.StringComparison.Ordinal);
+                if (cut > 0) return t.Substring(0, cut) + "：" + t.Substring(cut + 3);
+            }
+            return t;
+        }
+
         /// <summary>按命名占位符 {名称} 填充；未提供的占位符原样保留，便于测试发现遗漏。</summary>
         public static string Format(string id, IDictionary<string, object> args = null)
         {
-            var t = All[id].Text;
+            var t = RuntimeText(id);
             if (args == null) return t;
             return Regex.Replace(t, @"\{([^{}]+)\}", m => args.TryGetValue(m.Groups[1].Value, out var v) ? System.Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : m.Value);
         }

@@ -138,6 +138,8 @@ namespace ElevationScale.Core.Tools
             if (r == null) return "非本模块创建";
             if (r.Assessment.IsReference) return "参考文件";
             if (r.Assessment.Locked) return "已锁定";
+            if (r.Assessment.Reason?.Contains("重复 InstanceID") == true) return "复制件与原标尺身份重复";
+            if (r.Assessment.Status == RulerStatus.DataDamagedA || r.Assessment.Status == RulerStatus.DataDamagedB) return "实例数据损坏";
             return "不完整";
         }
 
@@ -262,6 +264,9 @@ namespace ElevationScale.Core.Tools
             ExampleRuler = SelectedRulers.LastOrDefault();
             return true;
         }
+
+        /// <summary>框选改变已选集合后，示例标尺取最后加入的一条。</summary>
+        public void SyncExampleToSelection() => ExampleRuler = SelectedRulers.LastOrDefault();
 
         public bool ConfirmSelectionToS2(IReadOnlyList<ModelDescriptor> allModels)
         {
@@ -581,6 +586,8 @@ namespace ElevationScale.Core.Tools
                     ? Messages.Format("V-111a", new Dictionary<string, object> { ["目标定义"] = ReplaceTarget.Name })
                     : Messages.Format("V-111b");
             }
+            if (Stage == "RANGE") return "左键确认执行，右键退出";
+            if (Stage == "S2") return "左键确认执行，右键返回";
             return "";
         }
 

@@ -224,19 +224,18 @@ namespace ElevationScale.UI
 
         public Button AddModelSelectButton(Func<string> summaryText, Action onOpenDialog)
         {
-            var btn = new Button
-            {
-                Text = "⚙ " + (summaryText?.Invoke() ?? "选择 Model..."),
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                AutoSize = true,
-            };
+            string Caption() => "⚙ Model选择" + (summaryText == null ? "" : $"（{summaryText()}）");
+            var btn = new Button { Text = Caption(), Dock = DockStyle.Fill, Height = Font.Height + LogicalToDeviceUnits(9), Margin = new Padding(0, 2, 0, 2) };
             btn.Click += (s, e) =>
             {
                 onOpenDialog?.Invoke();
-                if (summaryText != null) btn.Text = "⚙ " + summaryText();
+                btn.Text = Caption();
             };
-            AddRow(null, "Model选择", btn);
+            // 条目只保留按钮，横跨标签列与输入列。
+            int r = _table.RowCount++;
+            _table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _table.Controls.Add(btn, 0, r);
+            _table.SetColumnSpan(btn, 3);
             return btn;
         }
 
@@ -245,6 +244,14 @@ namespace ElevationScale.UI
             control.Dock = DockStyle.Fill;
             AddRow(null, label, control);
             return control;
+        }
+
+        /// <summary>按实际行数得到的紧凑尺寸，供宿主窗口贴合内容，不留空白。</summary>
+        public Size CompactSize(int minWidth)
+        {
+            _table.PerformLayout();
+            var p = _table.GetPreferredSize(new Size(minWidth, 0));
+            return new Size(Math.Max(minWidth, p.Width), p.Height);
         }
 
         void AddRow(Control leftPrefix, string label, Control editor)
@@ -261,35 +268,6 @@ namespace ElevationScale.UI
         {
             if (disposing) _tip.Dispose();
             base.Dispose(disposing);
-        }
-    }
-
-    /// <summary>T2-AXIS-04 鼠标位置浮动轴向选择小菜单（↑↓/←→ 切换高亮项）。</summary>
-    public sealed class AxisPopupForm : Form
-    {
-        readonly ListBox _list = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false };
-
-        protected override bool ShowWithoutActivation => true;
-
-        public AxisPopupForm()
-        {
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.Manual;
-            TopMost = true;
-            Controls.Add(_list);
-        }
-
-        public void ShowOptions(IReadOnlyList<string> labels, int selectedIndex, Point screenPos)
-        {
-            _list.Items.Clear();
-            foreach (var l in labels) _list.Items.Add(l);
-            if (_list.Items.Count > 0)
-                _list.SelectedIndex = Math.Max(0, Math.Min(_list.Items.Count - 1, selectedIndex));
-            int h = Math.Max(28, (_list.ItemHeight + 2) * _list.Items.Count + 6);
-            Size = new Size(LogicalToDeviceUnits(130), h);
-            Location = new Point(screenPos.X + 16, screenPos.Y + 28);
-            if (!Visible) Show();
         }
     }
 }

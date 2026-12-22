@@ -20,6 +20,48 @@ namespace ElevationScale.Ord.Tools
         readonly Dictionary<string, (Element Element, DgnModelRef ModelRef)> _sourceMap =
             new Dictionary<string, (Element, DgnModelRef)>(StringComparer.Ordinal);
         Tool7Controller _ctrl;
+        readonly PreviewLayer _selected = new PreviewLayer(), _result = new PreviewLayer();
+        int _revision;
+
+        void Changed()
+        {
+            _revision++;
+            Remember();
+            Preview.Clear();
+        }
+
+        protected override IReadOnlyList<OptionGroup> ArrowOptions()
+        {
+            var axes = _ctrl.AvailableAxisOptions;
+            return new[]
+            {
+                new OptionGroup { Title = "旋转方向", Labels = axes, Current = Math.Max(0, Array.IndexOf(axes, _ctrl.AxisMode)), Apply = i => { _ctrl.SetAxisMode(axes[i]); Changed(); BuildPanel(); } },
+                new OptionGroup { Title = "对齐方式", Labels = AnchorLabels, Current = (int)_ctrl.AnchorMode, Apply = i => { _ctrl.AnchorMode = (Anchor)i; Changed(); BuildPanel(); } },
+                new OptionGroup { Title = "切换方向", Labels = new[] { "否", "是" }, Current = _ctrl.SwitchDirection ? 1 : 0, Apply = i => { _ctrl.SwitchDirection = i == 1; Changed(); BuildPanel(); } },
+            };
+        }
+
+        protected override bool CanBoxSelect => _ctrl?.Stage == "S1";
+
+        protected override void OnBox(BoxSelector box, Viewport vp)
+        {
+            var dm = Session.Instance.GetActiveDgnModel();
+            var members = new Dictionary<IntPtr, HashSet<long>>();
+            var items = new List<OrthoInputItem>();
+            foreach (var (el, mr) in BoxFilter.Elements(box, vp).ToList())
+            {
+                var key = el.DgnModel.GetNative();
+                if (!members.TryGetValue(key, out var set)) members[key] = set = RulerIndex.LocalMembers(el.DgnModel);
+                var s = OrthoGeometry.ReadInputSnapshot(el, mr, set);
+                if (s == null) continue;
+                if (s.SubElements.Count > 0 && !box.AcceptsPolyline(RulerFrame.ToView(s.SubElements.SelectMany(x => x), vp, dm))) continue;
+                items.Add(s);
+                if (!_sourceMap.ContainsKey(s.Id)) _sourceMap[s.Id] = (el, mr);
+            }
+            _ctrl.BoxSelect(items);
+            _revision++;
+            Host.Prompt(_ctrl.CurrentCursorPrompt());
+        }
 
         public bool IsActiveModel3D => Host.Is3D(Host.ActiveModel);
         public bool IsActiveModelWritable => Host.CanWrite(Host.ActiveModel, out _);
@@ -112,22 +154,19 @@ namespace ElevationScale.Ord.Tools
             panel.AddCombo("旋转方向", _ctrl.AvailableAxisOptions, _ctrl.AxisMode, v =>
             {
                 _ctrl.SetAxisMode(v);
-                Remember();
-                Preview.Clear();
+                Changed();
             });
 
             panel.AddCombo("对齐方式", AnchorLabels, AnchorLabels[(int)_ctrl.AnchorMode], v =>
             {
                 _ctrl.AnchorMode = (Anchor)Math.Max(0, Array.IndexOf(AnchorLabels, v));
-                Remember();
-                Preview.Clear();
+                Changed();
             });
 
             panel.AddCheck("切换方向", _ctrl.SwitchDirection, b =>
             {
                 _ctrl.SwitchDirection = b;
-                Remember();
-                Preview.Clear();
+                Changed();
             });
 
             panel.AddCheck("保留原始元素", _ctrl.KeepOriginal, b => { _ctrl.KeepOriginal = b; Remember(); });
@@ -153,8 +192,9 @@ namespace ElevationScale.Ord.Tools
             OpenSettingsPanel("线元正交转换", panel);
         }
 
-        protected override bool OnDataButton(DgnButtonEvent ev)
+        protected override bool OnData(DgnButtonEvent ev)
         {
+            _revision++;
             if (_ctrl.Stage == "S2")
             {
                 OrthoBatchSummary res;
@@ -169,6 +209,7 @@ namespace ElevationScale.Ord.Tools
                     _sourceMap.Clear();
                     SelectionSetManager.EmptyAll();
                     Preview.Clear();
+                    Host.Prompt(_ctrl.CurrentCursorPrompt());
                 }
                 return true;
             }
@@ -179,12 +220,15 @@ namespace ElevationScale.Ord.Tools
                 var snap = OrthoGeometry.ReadInputSnapshot(hit.Element, hit.RootModelRef);
                 if (snap != null && _ctrl.TryAcceptCandidate(snap))
                     _sourceMap[snap.Id] = (hit.Element, hit.RootModelRef);
+                // 拒绝原因已作为结果提示显示，操作说明须恢复为当前阶段。
+                Host.Prompt(_ctrl.CurrentCursorPrompt());
             }
             return true;
         }
 
-        protected override bool OnResetButton(DgnButtonEvent ev)
+        protected override bool OnReset(DgnButtonEvent ev)
         {
+            _revision++;
             Preview.Clear();
             if (_ctrl.HandleReset())
             {
@@ -200,22 +244,25 @@ namespace ElevationScale.Ord.Tools
             _sourceMap.Clear();
             Preview.Clear();
             _ctrl.Start();
+            _revision++;
             BuildPanel();
         }
 
         protected override void HandleUndoRedoCompleted()
         {
+            _revision++;
             _ctrl?.OnUndoRedoDetectedInPreview();
             Preview.Clear();
         }
 
-        protected override void OnDynamicFrame(DgnButtonEvent ev)
+        protected override void OnDynamics(DgnButtonEvent ev)
         {
-            if (_ctrl == null || _ctrl.Stage != "S2") return;
-            foreach (var (_, ortho, _) in _ctrl.BuildPreview())
-            {
-                Preview.OrthoResultWithHollowArrow(ortho);
-            }
+            if (_ctrl == null || _ctrl.Selected.Count == 0) return;
+            _selected.Draw(_revision.ToString(), () => Preview.Polylines(_ctrl.Selected.SelectMany(s => s.SubElements), 7, 3));
+            if (_ctrl.Stage != "S2") return;
+            // 箭头为屏幕固定尺寸，缩放跨档时重建；其余情况直接重绘。
+            _result.Draw(_revision + "|" + Preview.ScaleKey(_ctrl.Selected[0].SubElements[0][0]),
+                () => _ctrl.BuildPreview().SelectMany(x => Preview.OrthoResult(x.Result)));
         }
     }
 }

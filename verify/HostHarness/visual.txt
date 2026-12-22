@@ -1,0 +1,85 @@
+# 目视检查：光标提示位置、框选框、预览、高亮
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -4 -4 40 20
+grid 5
+line 0 14 0 12 14 0
+line 26 1 0 34 5 0
+wait 400
+front
+wait 1500
+keyin ELEVSCALE LINE
+wait 900
+sdrag -2 -2 0 20 16 0 first
+wait 300
+move 10 6 0
+wait 200
+move 14 16 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\v1_box.png
+dp 14 16 0
+wait 300
+key Down
+wait 200
+move 15 12 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\v2_axis.png
+key Enter
+wait 300
+combo 逐线取小坐标端
+wait 200
+dp 20 18 0
+wait 200
+move 16 9 0
+wait 200
+move 17 9 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\v3_preview.png
+dp 20 18 0
+wait 2000
+keyin ELEVSCALE DRAW
+wait 800
+dp 20 18 0
+wait 200
+dp 20 1 0
+wait 200
+move 21 8 0
+wait 200
+move 21 11 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\v4_draw.png
+dp 20 11 0
+wait 700
+keyin ELEVSCALE EDIT se
+wait 800
+drag -2 -2 0 8 21 0
+wait 200
+move 9 5 0
+wait 200
+move 10 5 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\v5_select.png
+reset
+wait 200
+dp 3.03 13.6 0
+wait 200
+state
+move 4 10 0
+wait 200
+move 4 9 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\v6_shorten.png
+reset
+reset
+wait 200
+keyin ELEVSCALE ORTHO
+wait 1000
+drag 25 0 0 36 7 0
+wait 200
+reset
+wait 200
+move 30 9 0
+wait 200
+move 31 9 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\v7_ortho.png

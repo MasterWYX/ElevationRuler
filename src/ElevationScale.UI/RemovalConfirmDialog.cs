@@ -28,13 +28,12 @@ namespace ElevationScale.UI
         readonly Label _headerLabel = new Label
         {
             AutoSize = true,
-            MaximumSize = new Size(480, 0),
-            Dock = DockStyle.Top,
-            Padding = new Padding(0, 0, 0, 8),
+            Margin = new Padding(0, 0, 0, 8),
         };
         readonly DataGridView _grid = new DataGridView
         {
-            Dock = DockStyle.Top,
+            ScrollBars = ScrollBars.Vertical,
+            Margin = Padding.Empty,
             ReadOnly = true,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
@@ -46,7 +45,7 @@ namespace ElevationScale.UI
             EnableHeadersVisualStyles = false,
             ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing,
         };
-        readonly CheckBox _includeIncompleteBox = new CheckBox { AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 8, 0, 6) };
+        readonly CheckBox _includeIncompleteBox = new CheckBox { AutoSize = true, Margin = new Padding(0, 8, 0, 6) };
         readonly Button _okBtn = new Button { AutoSize = true, DialogResult = DialogResult.OK };
         readonly Button _cancelBtn = new Button { AutoSize = true, DialogResult = DialogResult.Cancel };
 
@@ -76,12 +75,14 @@ namespace ElevationScale.UI
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = MaximizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            AutoSize = true;
-            AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            Padding = new Padding(12);
+            ShowInTaskbar = false;
 
-            _grid.Height = LogicalToDeviceUnits(165);
-            _grid.ColumnHeadersHeight = LogicalToDeviceUnits(42);
+            // 停靠控件不参与窗体自动尺寸计算，会把窗口压到最窄；改为固定内容宽度 + 表格布局求高度。
+            int inner = Math.Max(LogicalToDeviceUnits(440), Font.Height * 28);
+            _headerLabel.MaximumSize = new Size(inner, 0);
+            _grid.ColumnHeadersHeight = Font.Height * 2 + LogicalToDeviceUnits(10);
+            _grid.RowTemplate.Height = Font.Height + LogicalToDeviceUnits(8);
+            _grid.Size = new Size(inner, _grid.ColumnHeadersHeight + _grid.RowTemplate.Height * 5 + 4);
             _grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
             _grid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             _grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(243, 243, 243);
@@ -90,7 +91,7 @@ namespace ElevationScale.UI
             {
                 Name = "Model",
                 HeaderText = "Model",
-                Width = LogicalToDeviceUnits(140),
+                Width = inner * 32 / 100,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
             };
             colModel.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleLeft;
@@ -100,7 +101,7 @@ namespace ElevationScale.UI
             {
                 Name = "Blocked",
                 HeaderText = $"不可{verb}的标尺\n(参考文件/已锁定/数据损坏)",
-                Width = LogicalToDeviceUnits(195),
+                Width = inner * 46 / 100,
                 SortMode = DataGridViewColumnSortMode.NotSortable,
             };
             colBlocked.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
@@ -110,7 +111,6 @@ namespace ElevationScale.UI
             {
                 Name = "Count",
                 HeaderText = verb + "数量",
-                Width = LogicalToDeviceUnits(95),
                 SortMode = DataGridViewColumnSortMode.NotSortable,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
             };
@@ -124,20 +124,42 @@ namespace ElevationScale.UI
 
             _okBtn.Text = "确认" + verb;
             _cancelBtn.Text = "取消" + verb;
+            foreach (var b in new[] { _okBtn, _cancelBtn })
+            {
+                b.MinimumSize = new Size(LogicalToDeviceUnits(84), Font.Height + LogicalToDeviceUnits(10));
+                b.Margin = new Padding(6, 0, 0, 0);
+            }
             var btnBar = new FlowLayoutPanel
             {
-                Dock = DockStyle.Top,
-                FlowDirection = FlowDirection.RightToLeft,
+                FlowDirection = FlowDirection.LeftToRight,
                 AutoSize = true,
-                Padding = new Padding(0, 4, 0, 0),
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                Anchor = AnchorStyles.Right,
+                Margin = new Padding(0, 4, 0, 0),
             };
-            btnBar.Controls.Add(_cancelBtn);
             btnBar.Controls.Add(_okBtn);
+            btnBar.Controls.Add(_cancelBtn);
 
-            Controls.Add(btnBar);
-            Controls.Add(_includeIncompleteBox);
-            Controls.Add(_grid);
-            Controls.Add(_headerLabel);
+            var body = new TableLayoutPanel
+            {
+                ColumnCount = 1,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Location = new Point(LogicalToDeviceUnits(12), LogicalToDeviceUnits(12)),
+            };
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, inner));
+            body.Controls.Add(_headerLabel, 0, 0);
+            body.Controls.Add(_grid, 0, 1);
+            body.Controls.Add(_includeIncompleteBox, 0, 2);
+            body.Controls.Add(btnBar, 0, 3);
+            Controls.Add(body);
+            void Fit()
+            {
+                var size = body.GetPreferredSize(Size.Empty);
+                ClientSize = new Size(size.Width + body.Left * 2, size.Height + body.Top * 2);
+            }
+            body.SizeChanged += (s, e) => Fit();
 
             AcceptButton = _okBtn;
             CancelButton = _cancelBtn;
@@ -152,6 +174,7 @@ namespace ElevationScale.UI
 
             _ = _grid.Handle;
             Refill();
+            Fit();
         }
 
         public void Refill()

@@ -306,12 +306,17 @@ namespace ElevationScale.Core.Tools
         {
             var effModels = new HashSet<string>(EffectiveTargetModels(allModels), StringComparer.Ordinal);
             var validInBox = new List<LineCandidate>();
+            int before = ActiveCandidates().Count(), rejected = 0;
             foreach (var it in items ?? Enumerable.Empty<LineCandidate>())
             {
-                if (it == null || !effModels.Contains(it.TargetModel)) continue;
+                if (it == null) continue;
+                if (!effModels.Contains(it.TargetModel)) { rejected++; continue; }
                 EvaluateCandidate(it);
-                if (it.RejectCode == null) validInBox.Add(it);
+                if (it.RejectCode == null) validInBox.Add(it); else rejected++;
             }
+            string Summary() => $"框选加入 {ActiveCandidates().Count() - before} 条线元" +
+                (rejected > 0 ? $"，{rejected} 条不符合条件未加入" : "") + $"（共 {ActiveCandidates().Count()} 条）";
+            var byKey = _candidates.GroupBy(c => c.CandidateKey).ToDictionary(g => g.Key, g => g.First());
             if (!LockedAxis.HasValue)
             {
                 var boxAxes = validInBox.SelectMany(x => x.ValidAxes).Distinct().OrderBy(a => a).ToList();
@@ -319,7 +324,8 @@ namespace ElevationScale.Core.Tools
                 else if (boxAxes.Count > 1 && Mode == ConvertModeKind.BySelection)
                 {
                     foreach (var v in validInBox)
-                        if (_candidates.All(c => c.CandidateKey != v.CandidateKey)) _candidates.Add(v);
+                        if (!byKey.ContainsKey(v.CandidateKey)) { byKey[v.CandidateKey] = v; _candidates.Add(v); }
+                    _host.Status("框选含多个有效轴向，请用方向键选择，Enter 或左键锁定");
                     AxisOptions.Clear();
                     AxisOptions.AddRange(boxAxes);
                     AxisOptionIndex = 0;
@@ -329,11 +335,11 @@ namespace ElevationScale.Core.Tools
             }
             foreach (var v in validInBox)
             {
-                if (LockedAxis.HasValue && !v.ValidAxes.Contains(LockedAxis.Value)) continue;
-                var ex = _candidates.FirstOrDefault(c => c.CandidateKey == v.CandidateKey);
-                if (ex != null) { ex.ManuallyExcluded = false; ex.ConservativelyExcluded = false; RemoveManualExclusion(ex); }
-                else _candidates.Add(v);
+                if (LockedAxis.HasValue && !v.ValidAxes.Contains(LockedAxis.Value)) { rejected++; continue; }
+                if (byKey.TryGetValue(v.CandidateKey, out var ex)) { ex.ManuallyExcluded = false; ex.ConservativelyExcluded = false; RemoveManualExclusion(ex); }
+                else { byKey[v.CandidateKey] = v; _candidates.Add(v); }
             }
+            _host.Status(Summary());
             return "SEL";
         }
 
@@ -539,7 +545,7 @@ namespace ElevationScale.Core.Tools
             switch (Stage)
             {
                 case "SEL": return Messages.Format(Mode == ConvertModeKind.BySelection ? "V-10a" : "V-10b");
-                case "AXIS": return Messages.Format("V-11");
+                case "AXIS": return "↑↓/←→ 切换轴向，Enter 或左键确认，右键返回";
                 case "S4": return Messages.Format("V-12");
                 case "S5": return Mode == ConvertModeKind.BySelection ? "左键确认执行转换，右键返回修改参数" : "左键确认转换，右键返回修改";
                 default: return "";

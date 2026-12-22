@@ -14,7 +14,7 @@ namespace ElevationScale.UI
     /// </summary>
     public sealed class DefinitionTreePicker : UserControl
     {
-        readonly Button _display = new Button { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Standard, AutoEllipsis = true };
+        readonly Button _display = new DropButton { Dock = DockStyle.Fill, AccessibleRole = AccessibleRole.ComboBox };
         readonly ToolStripDropDown _drop = new ToolStripDropDown { AutoClose = true, Padding = Padding.Empty };
         readonly TreeView _tree = new TreeView
         {
@@ -43,7 +43,14 @@ namespace ElevationScale.UI
             Controls.Add(_display);
             _host = new ToolStripControlHost(_tree) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false };
             _drop.Items.Add(_host);
+            TreeHighlight.Attach(_tree);
             _display.Click += (s, e) => OpenDropDown();
+            _display.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.F4 && !(e.Alt && e.KeyCode == Keys.Down)) return;
+                OpenDropDown();
+                e.Handled = true;
+            };
             _tree.NodeMouseClick += (s, e) =>
             {
                 if (e.Button != MouseButtons.Left || e.Node == null) return;

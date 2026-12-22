@@ -4,9 +4,11 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using Bentley.DgnPlatformNET;
+using Bentley.DgnPlatformNET.Elements;
 using Bentley.MstnPlatformNET;
 using ElevationScale.Core;
 using ElevationScale.Core.Host;
+using ElevationScale.Core.Instances;
 using ElevationScale.Core.Library;
 using ElevationScale.Core.Tools;
 using ElevationScale.Ord.Host;
@@ -32,6 +34,8 @@ namespace ElevationScale.Ord.Tools
         readonly string _initialMode;
         Tool4Controller _ctrl;
         TextBox _npE0Box;
+        readonly SelectionFrames _frames = new SelectionFrames();
+        readonly PreviewLayer _still = new PreviewLayer(), _concealed = new PreviewLayer();
 
         public EditRulerTool(string mode = "se") { _initialMode = mode ?? "se"; }
 
@@ -77,21 +81,7 @@ namespace ElevationScale.Ord.Tools
             var panel = new ToolSettingsPanel();
 
             var modeItems = Tool4Controller.EditModeNames.ToList();
-            panel.AddCombo("编辑模式", modeItems, CodeToLabel[_ctrl.Mode], selected =>
-            {
-                string nextCode = LabelToCode[selected];
-                if (nextCode == _ctrl.Mode) return;
-                if (nextCode == "in" && lib.State != LibraryState.Writable)
-                {
-                    Host.Status(Messages.Format(lib.State == LibraryState.ReadOnly ? "V-65" : lib.StateMessageId));
-                    RebuildPanel();
-                    return;
-                }
-                _ctrl.Start(nextCode, Host.EnumerateModelDescriptors(), LibraryProvider.Current);
-                Remember();
-                RebuildPanel();
-                UpdateCursorPrompt();
-            });
+            panel.AddCombo("编辑模式", modeItems, CodeToLabel[_ctrl.Mode], SetMode);
 
             if (_ctrl.Mode == "se")
             {
@@ -180,6 +170,73 @@ namespace ElevationScale.Ord.Tools
                 });
         }
 
+        static readonly string[] ScopeLabels = { "选择集", "选择集对应的标尺样式" };
+        static readonly string[] LengthLabels = { "增量", "固定长度" };
+
+        void SetMode(string label)
+        {
+            string next = LabelToCode[label];
+            if (next == _ctrl.Mode) return;
+            var lib = LibraryProvider.Current;
+            if (next == "in" && lib.State != LibraryState.Writable)
+            {
+                Host.Status(Messages.Format(lib.State == LibraryState.ReadOnly ? "V-65" : lib.StateMessageId));
+                RebuildPanel();
+                return;
+            }
+            _ctrl.Start(next, Host.EnumerateModelDescriptors(), lib);
+            Remember();
+            RebuildPanel();
+            UpdateCursorPrompt();
+        }
+
+        protected override IReadOnlyList<OptionGroup> ArrowOptions()
+        {
+            var list = new List<OptionGroup>();
+            var length = new OptionGroup
+            {
+                Title = "长度方式", Labels = LengthLabels, Current = _ctrl.LengthMode == Tool4Ops.LengthMode.Fixed ? 1 : 0,
+                Apply = i => { _ctrl.LengthMode = i == 1 ? Tool4Ops.LengthMode.Fixed : Tool4Ops.LengthMode.Delta; Remember(); RebuildPanel(); },
+            };
+            if (_ctrl.Stage != "S1" && _ctrl.Stage != "RANGE")
+            {
+                if (_ctrl.Mode == "se") list.Add(length);
+                return list;
+            }
+            list.Add(new OptionGroup
+            {
+                Title = "编辑模式", Labels = Tool4Controller.EditModeNames,
+                Current = Array.IndexOf(Tool4Controller.EditModeNames, CodeToLabel[_ctrl.Mode]), Apply = i => SetMode(Tool4Controller.EditModeNames[i]),
+            });
+            if (_ctrl.Mode == "se" || _ctrl.Mode == "od")
+                list.Add(new OptionGroup
+                {
+                    Title = "修改范围", Labels = ScopeLabels, Current = _ctrl.BatchStyleScope ? 1 : 0,
+                    Apply = i => { _ctrl.BatchStyleScope = i == 1; Remember(); RebuildPanel(); },
+                });
+            if (_ctrl.Mode == "se") list.Add(length);
+            return list;
+        }
+
+        protected override void OnEndKey()
+        {
+            if (_ctrl?.IsNumericLocked != true) return;
+            _ctrl.IsNumericLocked = false;
+            RebuildPanel();
+            Host.Status("已解除长度锁定，恢复跟随鼠标");
+        }
+
+        protected override bool CanBoxSelect => _ctrl?.Stage == "S1" && (_ctrl.Mode == "se" || _ctrl.Mode == "od" || _ctrl.Mode == "in");
+
+        protected override void OnBox(BoxSelector box, Viewport vp)
+        {
+            string text = RulerIndex.AddFromBox(Host, box, vp, _ctrl.SelectedRulers,
+                r => _ctrl.Mode == "in" ? Tool4Controller.CanExtractSnapshotForInbound(r) : r.Assessment.Editable);
+            _ctrl.SyncExampleToSelection();
+            UpdateCursorPrompt();
+            Host.Status(text);
+        }
+
         double ProjectCoord(DgnButtonEvent ev, RulerRecord r)
         {
             var dm = OrdHost.ResolveModel(r.Model);
@@ -187,7 +244,7 @@ namespace ElevationScale.Ord.Tools
             return m[(int)r.Instance.Axis];
         }
 
-        protected override bool OnDataButton(DgnButtonEvent ev)
+        protected override bool OnData(DgnButtonEvent ev)
         {
             var models = Host.EnumerateModelDescriptors();
             var hit = Pick(ev);
@@ -202,11 +259,18 @@ namespace ElevationScale.Ord.Tools
 
             if (_ctrl.Stage == "S1")
             {
-                bool ok = _ctrl.PickRulerInS1(hit.Ruler, lib);
-                if (ok)
+                if (hit.IsBlank && hit.Ruler == null) return true; // 点在空白处不是错误
+                int before = _ctrl.SelectedRulers.Count;
+                if (_ctrl.PickRulerInS1(hit.Ruler, lib))
                 {
-                    Preview.Highlight(_ctrl.SelectedRulers);
                     if (_ctrl.Mode == "np" || _ctrl.Mode == "cp") RebuildPanel();
+                    if (_ctrl.Stage == "S1")
+                    {
+                        int n = _ctrl.SelectedRulers.Count;
+                        UpdateCursorPrompt();
+                        Host.Status($"{(n < before ? "已移除" : "已加入")} 1 条标尺（共 {n} 条）");
+                        return true;
+                    }
                 }
             }
             else if (_ctrl.Mode == "se")
@@ -300,7 +364,7 @@ namespace ElevationScale.Ord.Tools
             return true;
         }
 
-        protected override bool OnResetButton(DgnButtonEvent ev)
+        protected override bool OnReset(DgnButtonEvent ev)
         {
             var models = Host.EnumerateModelDescriptors();
             if (_ctrl.Mode == "in" && _ctrl.InboundScope == RangeScopeKind.AllRulers)
@@ -323,8 +387,9 @@ namespace ElevationScale.Ord.Tools
             }
             else if (_ctrl.Stage == "S2")
             {
-                _ctrl.SelectedRulers.Clear();
-                _ctrl.Start(_ctrl.Mode, models, LibraryProvider.Current);
+                // 返回上一阶段保留已选标尺；打断、参数调整为单选，返回后重新拾取。
+                var keep = _ctrl.Mode == "se" || _ctrl.Mode == "od" || _ctrl.Mode == "in" ? _ctrl.SelectedRulers.ToList() : null;
+                _ctrl.Start(_ctrl.Mode, models, LibraryProvider.Current, keep);
                 Preview.Clear();
                 if (_ctrl.Mode == "np") RebuildPanel();
             }
@@ -342,58 +407,70 @@ namespace ElevationScale.Ord.Tools
             return true;
         }
 
-        protected override void OnDynamicFrame(DgnButtonEvent ev)
+        static string F3(double v) => v.ToString("0.000", CultureInfo.InvariantCulture);
+
+        void Conceal(RulerInstance original) =>
+            _concealed.Draw(original.InstanceId + "|" + OrdHost.ContentVersion, () => Preview.Conceal(original));
+
+        void DrawLive(params Element[] elements) => Preview.Redraw(elements.Where(e => e != null).ToList());
+
+        protected override void OnDynamics(DgnButtonEvent ev)
         {
-            if (_ctrl?.ExampleRuler == null) return;
+            if (_ctrl == null) return;
             var r = _ctrl.ExampleRuler;
+            bool live = (_ctrl.Mode == "se" && _ctrl.Stage == "S3") || (_ctrl.Mode == "br" && (_ctrl.Stage == "S3" || _ctrl.Stage == "S4"));
+            if (!live) _frames.Draw(_ctrl.SelectedRulers);
+            if (r?.Instance == null || r.Model != Host.ActiveModel) return;
+            var dm = OrdHost.ResolveModel(r.Model);
 
             if (_ctrl.Mode == "se" && !_ctrl.BatchStyleScope && _ctrl.Stage == "S3")
             {
+                double c = ProjectCoord(ev, r);
                 double val = _ctrl.IsNumericLocked
                     ? _ctrl.NumericValue
                     : (_ctrl.LengthMode == Tool4Ops.LengthMode.Fixed
-                        ? Math.Abs(ProjectCoord(ev, r) - (_ctrl.MovingEndIsMax ? r.Instance.CMin : r.Instance.CMax))
-                        : (ProjectCoord(ev, r) - (_ctrl.MovingEndIsMax ? r.Instance.CMax : r.Instance.CMin)) * (_ctrl.MovingEndIsMax ? 1 : -1));
+                        ? Math.Abs(c - (_ctrl.MovingEndIsMax ? r.Instance.CMin : r.Instance.CMax))
+                        : (c - (_ctrl.MovingEndIsMax ? r.Instance.CMax : r.Instance.CMin)) * (_ctrl.MovingEndIsMax ? 1 : -1));
                 var res = Tool4Ops.ShortenExtend(r.Instance, _ctrl.MovingEndIsMax, _ctrl.LengthMode, val, Host.UorMeters(r.Model));
                 if (res.Result != null)
                 {
-                    Preview.Instance(res.Result, hideOriginal: r.Instance);
-                    foreach (var other in _ctrl.SelectedRulers.Where(x => x != r))
-                        Preview.CenterlineShift(other.Instance, res.Result.Length - r.Instance.Length, _ctrl.MovingEndIsMax);
-                    Preview.CursorText(Messages.Format("V-72", new Dictionary<string, object>
-                    {
-                        ["L"] = res.Result.Length.ToString("0.000", CultureInfo.InvariantCulture),
-                        ["d"] = (res.Result.Length - r.Instance.Length).ToString("0.000", CultureInfo.InvariantCulture),
-                    }));
+                    double dL = res.Result.Length - r.Instance.Length;
+                    Conceal(r.Instance);
+                    _still.Draw($"se|{F3(res.Result.CMin)}|{F3(res.Result.CMax)}|{Preview.DetailKey(res.Result)}", () => Preview.RulerElements(res.Result));
+                    DrawLive(_ctrl.SelectedRulers.Where(x => !x.SameLocalInstance(r)).Select(x => Preview.CenterlineShift(x.Instance, dL, _ctrl.MovingEndIsMax)).ToArray());
+                    Host.Prompt(Messages.Format("V-72", new Dictionary<string, object> { ["L"] = F3(res.Result.Length), ["d"] = (dL >= 0 ? "+" : "") + F3(dL) }));
                 }
-                Preview.Leader(ev, r.Instance);
+                DrawLive(Preview.Leader(RulerElementBuilder.Meters(dm, ev.Point), r.Instance.Axis, r.Instance.Start));
             }
-            else if (_ctrl.Mode == "br" && (_ctrl.Stage == "S2" || _ctrl.Stage == "S3"))
+            else if (_ctrl.Mode == "se" && _ctrl.BatchStyleScope && _ctrl.Stage == "S2" && _ctrl.IsNumericLocked)
             {
-                Preview.Leader(ev, r.Instance);
-                if (_ctrl.Stage == "S3" && _ctrl.BreakPoint1.HasValue)
-                {
-                    var b = Tool4Ops.Break(r.Instance, _ctrl.BreakPoint1.Value, ProjectCoord(ev, r), Host.UorMeters(r.Model), "preview");
-                    if (b.Result != null)
-                    {
-                        Preview.Instance(b.Result, hideOriginal: r.Instance);
-                        Preview.Instance(b.Second, null, append: true);
-                        Preview.CursorText(Messages.Format("V-81", new Dictionary<string, object>
-                        {
-                            ["L1"] = b.Result.Length.ToString("0.000", CultureInfo.InvariantCulture),
-                            ["L2"] = b.Second.Length.ToString("0.000", CultureInfo.InvariantCulture),
-                        }));
-                    }
-                }
+                // T4-SE-15：批量模式只预览最后一次点选的示例标尺
+                var res = Tool4Ops.ShortenExtend(r.Instance, _ctrl.MovingEndIsMax, _ctrl.LengthMode, _ctrl.NumericValue, Host.UorMeters(r.Model));
+                if (res.Result != null) Conceal(r.Instance);
+                if (res.Result != null)
+                    _still.Draw($"batch|{F3(res.Result.CMin)}|{F3(res.Result.CMax)}|{Preview.DetailKey(res.Result)}", () => Preview.RulerElements(res.Result));
+            }
+            else if (_ctrl.Mode == "br" && _ctrl.Stage != "S1")
+            {
+                double? end = _ctrl.Stage == "S4" ? _ctrl.BreakPoint2 : _ctrl.Stage == "S3" ? ProjectCoord(ev, r) : (double?)null;
+                if (_ctrl.Stage != "S4") DrawLive(Preview.Leader(RulerElementBuilder.Meters(dm, ev.Point), r.Instance.Axis, r.Instance.Start));
+                if (!end.HasValue || !_ctrl.BreakPoint1.HasValue) return;
+                var b = Tool4Ops.Break(r.Instance, _ctrl.BreakPoint1.Value, end.Value, Host.UorMeters(r.Model), "preview");
+                if (b.Result == null) return;
+                Conceal(r.Instance);
+                _still.Draw($"br|{F3(b.Result.CMax)}|{F3(b.Second.CMin)}|{Preview.DetailKey(b.Result)}", () => Preview.RulerElements(b.Result, b.Second));
+                if (_ctrl.Stage == "S3")
+                    Host.Prompt(Messages.Format("V-81", new Dictionary<string, object> { ["L1"] = F3(b.Result.Length), ["L2"] = F3(b.Second.Length) }));
             }
             else if (_ctrl.Mode == "np" && _ctrl.Stage == "S2")
             {
                 var res = Tool4Ops.NonConstruct(r.Instance, _ctrl.NpBaseElevation, _ctrl.NpVerticalScale, _ctrl.NpOffset);
-                if (res.Result != null) Preview.Instance(res.Result, hideOriginal: r.Instance);
-                Preview.Centerline(r.Instance);
+                if (res.Result != null) Conceal(r.Instance);
+                if (res.Result != null)
+                    _still.Draw($"np|{_ctrl.NpBaseElevation:R}|{_ctrl.NpVerticalScale:R}|{_ctrl.NpOffset:R}|{Preview.DetailKey(res.Result)}", () => Preview.RulerElements(res.Result));
+                DrawLive(Preview.Centerline(r.Instance));
             }
         }
-
         void UpdateCursorPrompt()
         {
             if (_ctrl == null) return;
@@ -405,8 +482,12 @@ namespace ElevationScale.Ord.Tools
             else if (_ctrl.Mode == "np") id = _ctrl.Stage == "S1" ? "V-86" : "V-181";
             else if (_ctrl.Mode == "od") id = _ctrl.Stage == "S1" ? "V-70" : "V-161";
 
-            if (id != null && Messages.All.ContainsKey(id))
-                Host.Prompt(Messages.Format(id));
+            // 含长度、数量占位符的提示在动态帧中填值；此处先给出不含数值的操作说明。
+            if (id == "V-72") Host.Prompt("移动鼠标确定长度，左键确认，右键返回");
+            else if (id == "V-81") Host.Prompt("左键拾取打断终点，右键返回");
+            else if (id == "V-77" || id == "V-161") Host.Prompt("左键确认执行，右键返回");
+            else if (id == "V-92-ALL") Host.Prompt("左键确认执行入库，右键退出");
+            else if (id != null && Messages.All.ContainsKey(id)) Host.Prompt(Messages.Format(id));
         }
     }
 }

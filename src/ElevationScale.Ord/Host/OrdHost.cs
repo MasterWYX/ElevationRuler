@@ -13,6 +13,7 @@ using ElevationScale.Core;
 using ElevationScale.Core.Host;
 using ElevationScale.Core.Instances;
 using ElevationScale.Ord.Templates;
+using ElevationScale.UI;
 
 namespace ElevationScale.Ord.Host
 {
@@ -23,6 +24,10 @@ namespace ElevationScale.Ord.Host
         sealed class TxnMark { public int Pos; public bool Outer; }
         readonly Stack<TxnMark> _marks = new Stack<TxnMark>();
         public volatile bool CancelFlag;
+
+        /// <summary>图形内容版本：任何写入、撤销、切换或显示变化后递增，用于让拾取索引失效。</summary>
+        public static int ContentVersion { get; private set; }
+        public static void Touch() => ContentVersion++;
 
         static DgnFile ActiveFile => Session.Instance.GetActiveDgnFile();
         public string DgnKey => ActiveFile?.GetFileName() ?? "";
@@ -85,6 +90,7 @@ namespace ElevationScale.Ord.Host
 
         public void BeginTransaction(string label)
         {
+            Touch();
             bool outer = _marks.Count == 0;
             if (outer)
             {
@@ -101,6 +107,7 @@ namespace ElevationScale.Ord.Host
         public void Commit()
         {
             if (_marks.Count == 0) return;
+            Touch();
             var m = _marks.Peek();
             if (m.Outer) NativeTxn.CommitOuterGroup();
             _marks.Pop();
@@ -109,6 +116,7 @@ namespace ElevationScale.Ord.Host
         public void Rollback()
         {
             if (_marks.Count == 0) return;
+            Touch();
             var m = _marks.Pop();
             if (m.Outer) NativeTxn.RollbackOuterGroup(m.Pos);
             else NativeTxn.CancelToSavepoint(m.Pos);
@@ -414,12 +422,13 @@ namespace ElevationScale.Ord.Host
                     OutputMessagePriority.Information, t, t, NotifyTextAttributes.None, OutputMessageAlert.None));
             }
             catch (Exception) { }
+            CursorHud.Notify(t);
         }
 
         public void Prompt(string t)
         {
             NotificationManager.OutputPrompt(t ?? "");
-            CursorTipOverlay.ShowText(t);
+            CursorHud.SetPrompt(t);
         }
 
         public void Message(string t)
@@ -441,6 +450,23 @@ namespace ElevationScale.Ord.Host
 
     internal static class ActiveSettingsApplier
     {
+        /// <summary>批量应用活动样式：同一批图元只读取一次活动设置。</summary>
+        internal sealed class Batch : IDisposable
+        {
+            readonly ElementPropertiesSetter _setter = new ElementPropertiesSetter();
+
+            public Batch()
+            {
+                _setter.SetLevel(Settings.ActiveLevelId);
+                _setter.SetColor((uint)Settings.GetActiveColor().Index);
+                _setter.SetLinestyle(Settings.LineStyle, null);
+                _setter.SetWeight((uint)Settings.LineWeight);
+            }
+
+            public void Apply(Element el) => _setter.Apply(el);
+            public void Dispose() => _setter.Dispose();
+        }
+
         public static void Apply(Element el)
         {
             if (el == null) return;
@@ -455,105 +481,12 @@ namespace ElevationScale.Ord.Host
         }
     }
 
-    internal sealed class CursorTipOverlay : Form
-    {
-        static CursorTipOverlay _instance;
-        static readonly int CurrentPid = Process.GetCurrentProcess().Id;
-        readonly Timer _timer = new Timer { Interval = 45 };
-        string _text = "";
-        Point? _lastViewportCursor;
-
-        CursorTipOverlay()
-        {
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.Manual;
-            BackColor = Color.FromArgb(255, 255, 225);
-            Font = SystemFonts.StatusFont;
-            AutoScaleMode = AutoScaleMode.None;
-            _timer.Tick += (s, e) => Reposition();
-        }
-
-        protected override bool ShowWithoutActivation => true;
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var cp = base.CreateParams;
-                cp.ExStyle |= 0x08000000 | 0x00000020 | 0x00000080 | 0x00000008;
-                return cp;
-            }
-        }
-
-        public static void MarkViewportMotion()
-        {
-            if (_instance != null) _instance._lastViewportCursor = Cursor.Position;
-        }
-
-        public static void ShowText(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                if (_instance != null)
-                {
-                    _instance._text = "";
-                    _instance._timer.Stop();
-                    if (_instance.Visible) _instance.Hide();
-                }
-                return;
-            }
-            if (_instance == null || _instance.IsDisposed) _instance = new CursorTipOverlay();
-            _instance._text = text;
-            var sz = TextRenderer.MeasureText(text, _instance.Font, new Size(1600, 80), TextFormatFlags.SingleLine);
-            _instance.Size = new Size(sz.Width + 14, sz.Height + 8);
-            _instance.Invalidate();
-            _instance._timer.Start();
-            _instance.Reposition();
-        }
-
-        void Reposition()
-        {
-            if (string.IsNullOrEmpty(_text)) return;
-            var p = Cursor.Position;
-            bool inViewport = _lastViewportCursor.HasValue
-                && Math.Abs(p.X - _lastViewportCursor.Value.X) <= 24
-                && Math.Abs(p.Y - _lastViewportCursor.Value.Y) <= 24
-                && IsHostViewportWindow(p);
-            if (!inViewport)
-            {
-                if (Visible) Hide();
-                return;
-            }
-            Location = new Point(p.X + 18, p.Y + 20);
-            if (!Visible) Show();
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            e.Graphics.DrawRectangle(Pens.DimGray, 0, 0, Width - 1, Height - 1);
-            TextRenderer.DrawText(e.Graphics, _text, Font, new Point(6, 4), Color.Black, TextFormatFlags.SingleLine);
-        }
-
-        bool IsHostViewportWindow(Point p)
-        {
-            IntPtr h = WindowFromPoint(new POINT { X = p.X, Y = p.Y });
-            if (h == IntPtr.Zero || h == Handle) return false;
-            GetWindowThreadProcessId(h, out uint pid);
-            return pid == (uint)CurrentPid && Control.FromChildHandle(h) == null;
-        }
-
-        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X; public int Y; }
-        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
-        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
-    }
-
     internal sealed class HostToolSettingsAdapter : Bentley.MstnPlatformNET.WinForms.Adapter
     {
         static HostToolSettingsAdapter _current;
-        readonly Size _desired;
+        readonly ToolSettingsPanel _panel;
 
-        HostToolSettingsAdapter(string title, Control panel)
+        HostToolSettingsAdapter(string title, ToolSettingsPanel panel)
         {
             Name = "ElevationScale_ToolSettings";
             Text = title;
@@ -562,24 +495,27 @@ namespace ElevationScale.Ord.Host
             panel.Dock = DockStyle.Fill;
             Controls.Add(panel);
             CreateControl();
-            panel.PerformLayout();
-            var pref = panel.GetPreferredSize(new Size(360, 0));
-            _desired = new Size(Math.Max(280, pref.Width + 16), Math.Max(90, Math.Min(540, pref.Height + 16)));
-            MinimumSize = new Size(260, 80);
-            ClientSize = _desired;
+            _panel = panel;
+            FitContent();
         }
 
-        public static void Open(string title, Control panel)
+        /// <summary>窗口高度严格等于参数行总高；宿主会保留上一个工具的窗口尺寸，附着后须再次收缩。</summary>
+        void FitContent()
+        {
+            var size = _panel.CompactSize(LogicalToDeviceUnits(270));
+            MinimumSize = Size.Empty;
+            if (ClientSize != size) ClientSize = size;
+        }
+
+        public static void Open(string title, ToolSettingsPanel panel)
         {
             CloseCurrent();
             _current = new HostToolSettingsAdapter(title, panel);
             try
             {
                 _current.AttachToToolSettings(ElevationScaleAddin.Instance);
-                Size desired = _current._desired;
-                if (_current.ClientSize.Width < desired.Width || _current.ClientSize.Height < desired.Height)
-                    _current.ClientSize = new Size(Math.Max(_current.ClientSize.Width, desired.Width), Math.Max(_current.ClientSize.Height, desired.Height));
                 _current.Show();
+                _current.FitContent();
             }
             catch (Exception)
             {

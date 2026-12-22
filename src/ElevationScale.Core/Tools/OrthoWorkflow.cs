@@ -166,7 +166,7 @@ namespace ElevationScale.Core.Tools
                     TryAcceptCandidate(it, silentReject: true);
             }
             _host.Status("请选择直线、共线线串或共线复杂链。");
-            _host.Prompt(_selected.Count > 0 ? $"已选 {_selected.Count} 个" : "选择线元 [左键]／完成 [右键]");
+            _host.Prompt(SelectionPrompt);
         }
 
         public double CurrentTBase => Math.Max(_host.ActiveUorMeters, 0.001);
@@ -204,7 +204,7 @@ namespace ElevationScale.Core.Tools
             _selected.Add(item);
             if (!silentReject)
             {
-                _host.Prompt($"已选 {_selected.Count} 个");
+                _host.Prompt(SelectionPrompt);
                 _host.Message($"Locate 接受 1 个合法线元；当前共 {_selected.Count} 个。");
             }
             return true;
@@ -219,7 +219,7 @@ namespace ElevationScale.Core.Tools
                 if (TryAcceptCandidate(it, silentReject: true)) acc++;
                 else ign++;
             }
-            _host.Prompt($"已选 {_selected.Count} 个");
+            _host.Prompt(SelectionPrompt);
             _host.Status($"框选 {total} 个对象：接受 {acc} 个，忽略 {ign} 个。");
             _host.Message($"框选 {total} 个对象：接受 {acc} 个，忽略 {ign} 个。");
             return (acc, ign);
@@ -240,12 +240,18 @@ namespace ElevationScale.Core.Tools
             if (Stage == "S2")
             {
                 Stage = "S1";
-                _host.Prompt($"已选 {_selected.Count} 个");
+                _host.Prompt(SelectionPrompt);
                 _host.Status("请选择直线、共线线串或共线复杂链。");
                 return false;
             }
             return false;
         }
+
+        public string CurrentCursorPrompt() => Stage == "S2" ? "确认正交转换 [左键]／返回选择 [右键]" : SelectionPrompt;
+
+        public string SelectionPrompt => _selected.Count > 0
+            ? $"选择线元 [左键]／完成 [右键]　已选 {_selected.Count} 个"
+            : "选择线元 [左键]／退出 [右键]";
 
         public void OnUndoRedoDetectedInPreview()
         {

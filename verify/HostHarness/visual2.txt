@@ -1,0 +1,79 @@
+# 目视检查：基准十字、逐线预览、已选高亮、缩短延长、打断、删除确认
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+window -4 -4 40 26
+line 0 0 0 0 16 0
+line 5 2 0 5 18 0
+line 10 1 0 10 17 0
+wait 400
+front
+wait 1500
+keyin ELEVSCALE LINE
+wait 900
+drag -2 -2 0 12 20 0
+wait 200
+reset
+wait 200
+combo 逐线取小坐标端
+wait 200
+move 14 9 0
+wait 200
+move 15 9 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\w1_cross.png
+dp 20 22 0
+wait 300
+move 14 10 0
+wait 200
+move 15 10 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\w2_preview.png
+dp 20 22 0
+wait 1800
+keyin ELEVSCALE EDIT se
+wait 900
+drag 12 20 0 -2 10 0
+wait 300
+move 13 8 0
+wait 200
+move 14 8 0
+wait 700
+screen C:\Users\WYX\AppData\Local\Temp\ERH\w3_select.png
+reset
+wait 300
+dp 5.03 16.5 0
+wait 200
+move 7 12 0
+wait 200
+move 7 11 0
+wait 700
+state
+screen C:\Users\WYX\AppData\Local\Temp\ERH\w4_shorten.png
+reset
+wait 200
+reset
+wait 200
+state
+keyin ELEVSCALE EDIT br
+wait 800
+dp 10.03 8.5 0
+wait 200
+dp 10 6 0
+wait 200
+move 11 11 0
+wait 200
+move 12 10 0
+wait 700
+state
+screen C:\Users\WYX\AppData\Local\Temp\ERH\w5_break.png
+keyin ELEVSCALE DELETE
+wait 900
+drag -2 -2 0 12 20 0
+wait 200
+move 15 6 0
+wait 200
+move 16 6 0
+wait 600
+reset
+wait 1200
+screen C:\Users\WYX\AppData\Local\Temp\ERH\w6_delete.png

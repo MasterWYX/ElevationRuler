@@ -69,7 +69,9 @@ namespace ElevationScale.UI
             int cappedNameCol = Math.Min(Math.Max(maxNamePx, LogicalToDeviceUnits(120)), LogicalToDeviceUnits(300));
             _list.Columns.Add("Model名称", cappedNameCol);
 
-            var foot = new TableLayoutPanel { ColumnCount = 3, Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
+            int buttonH = Font.Height + LogicalToDeviceUnits(9);
+            var foot = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, Dock = DockStyle.Bottom, Height = buttonH + LogicalToDeviceUnits(8), Padding = new Padding(0, LogicalToDeviceUnits(8), 0, 0) };
+            foot.RowStyles.Add(new RowStyle(SizeType.Absolute, buttonH));
             for (int i = 0; i < 3; i++) foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             foot.Controls.Add(MakeBtn("全选", () => Batch("all")), 0, 0);
             foot.Controls.Add(MakeBtn("取消全选", () => Batch("none")), 1, 0);
@@ -91,8 +93,7 @@ namespace ElevationScale.UI
             int rowH = Math.Max(LogicalToDeviceUnits(20), Font.Height + 6);
             int listH = rowH * (visibleRows + 1) + LogicalToDeviceUnits(12);
             int totalW = Math.Max(LogicalToDeviceUnits(240), LogicalToDeviceUnits(28 + 48 + 36) + cappedNameCol);
-            ClientSize = new Size(totalW, topRow.PreferredSize.Height + listH + foot.PreferredSize.Height + LogicalToDeviceUnits(20));
-            MinimumSize = new Size(LogicalToDeviceUnits(240), LogicalToDeviceUnits(180));
+            ClientSize = new Size(totalW, topRow.PreferredSize.Height + listH + foot.Height + Padding.Vertical);
             _ = _list.Handle;
 
             Refill();
@@ -100,7 +101,7 @@ namespace ElevationScale.UI
 
         Button MakeBtn(string text, Action onClick)
         {
-            var b = new Button { Text = text, Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(2, 0, 2, 0) };
+            var b = new Button { Text = text, Dock = DockStyle.Fill, Margin = new Padding(2, 0, 2, 0) };
             b.Click += (s, e) => onClick();
             return b;
         }

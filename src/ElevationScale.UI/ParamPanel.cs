@@ -48,6 +48,8 @@ namespace ElevationScale.UI
         bool _parseInvalid;
         public string InputIssue { get; private set; }
 
+        /// <summary>目录中第一个可用文字样式；新建草稿以它为默认值，避免引用不存在的样式。</summary>
+        public string FirstTextStyleKey => _styleOptions.Count > 0 ? _styleOptions[0].StoredKey : null;
         public TemplateTreePicker TemplatePicker => _tpl;
         public ComboBox TextStyleCombo => _tstyle;
         public ComboBox TicksCombo => _ticks;
