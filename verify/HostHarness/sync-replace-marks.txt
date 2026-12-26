@@ -1,0 +1,51 @@
+# Tool 5: both sync and replace; scope-included rulers in the active model.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1000
+mkruler A 10000 10000 10005
+mkruler A 10003 10000 10004
+mkruler A 10006 10001 10004
+mkruler B 10009 10000 10004
+window 9996 9997 10013 10009
+keyin CHOOSE NONE
+keyin ELEVSCALE REPLACE
+wait 800
+combo 选择集对应的标尺样式
+wait 300
+dp 10000 10002.5 0
+wait 400
+frames 2
+assert-layer _frames 1 7 2 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+combo 选择集
+wait 300
+frames 2
+assert-layer _scopeMarks 1 5 2 3 10000,10000,10000,10005
+combo 选择集对应的标尺样式
+wait 300
+frames 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+# Switch operation in the same tool. Pick a seed for sync.
+combo 同步
+wait 500
+combo 选择集对应的标尺样式
+wait 300
+state
+frames 2
+assert-layer _frames 1 7 2 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+dp 10003 10002 0
+wait 400
+frames 2
+assert-layer _frames 2 7 2 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+dp 10000 10002.5 0
+wait 400
+dp 10003 10002 0
+wait 400
+frames 2
+assert-layer _frames 0
+assert-layer _scopeMarks 0
+keyin CHOOSE ELEMENT
+wait 400
+assert-exited
+rulers

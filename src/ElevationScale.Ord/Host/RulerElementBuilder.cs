@@ -90,6 +90,7 @@ namespace ElevationScale.Ord.Host
         /// </summary>
         Element BuildTextElement(Member m, IList<string> warnings)
         {
+            var just = ResolveLabelJustification(m);
             if (!_styleResolved)
             {
                 _style = _preview
@@ -112,14 +113,14 @@ namespace ElevationScale.Ord.Host
             }
 
             bool nonAscii = HasNonAscii(m.Text);
-            if (_tbProps == null || _paraJust != m.Just || _propsNonAscii != nonAscii)
+            if (_tbProps == null || _paraJust != just || _propsNonAscii != nonAscii)
             {
                 var tbProps = style != null ? new TextBlockProperties(style, _model) : new TextBlockProperties(_model);
                 tbProps.ClearAnnotationScale();
                 tbProps.IsViewIndependent = false;
 
                 var paraProps = style != null ? new ParagraphProperties(style, _model) : new ParagraphProperties(_model);
-                paraProps.Justification = MapJustification(m.Just);
+                paraProps.Justification = MapJustification(just);
 
                 var runProps = style != null
                     ? new RunProperties(style, _model)
@@ -128,7 +129,7 @@ namespace ElevationScale.Ord.Host
                 runProps.ClearColorOverride();
                 runProps.ClearHasColorOverride();
                 EnsureUnicodeFont(runProps, m.Text);
-                _tbProps = tbProps; _paraProps = paraProps; _runProps = runProps; _paraJust = m.Just; _propsNonAscii = nonAscii;
+                _tbProps = tbProps; _paraProps = paraProps; _runProps = runProps; _paraJust = just; _propsNonAscii = nonAscii;
             }
 
             using (var tb = new TextBlock(_tbProps, _paraProps, _runProps, _model))
@@ -157,6 +158,19 @@ namespace ElevationScale.Ord.Host
                 AnnotationHandler.GetAsAnnotationHandler(textEl)?.RemoveAnnotationScale();
                 return textEl;
             }
+        }
+
+        TextJust ResolveLabelJustification(Member m)
+        {
+            if (m == null) return TextJust.RightMiddle;
+            if (_inst.Axis == Axis.X && (m.Role == MemberRole.LeftLabel || m.Role == MemberRole.RightLabel) && m.Text != null)
+            {
+                // X 轴标尺专用：上方文字中下、下方文字中上。
+                // AxisFrame.Right(X) = -Y，因此 v<0 视为“上方”，v>0 视为“下方”。
+                if (m.V0 < 0) return TextJust.CenterBottom;
+                if (m.V0 > 0) return TextJust.CenterTop;
+            }
+            return m.Just;
         }
 
         /// <summary>T1-13：对文字元素仅应用元素模板的图层/颜色/线宽/线型，避免模板中的文字设置或注释比例覆盖标尺定义参数。</summary>

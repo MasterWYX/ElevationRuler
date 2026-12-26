@@ -5,8 +5,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <WarningLevel>4</WarningLevel>
-    <Version>1.4.0</Version>
+    <Version>1.4.3</Version>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <FileVersion>1.4.3.158</FileVersion>
     <Company>ElevationRuler</Company>
-    <Product>高程标尺模块 V1.4</Product>
+    <Product>高程标尺模块 V1.4.3</Product>
   </PropertyGroup>
 </Project>

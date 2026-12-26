@@ -83,6 +83,12 @@ namespace ElevationScale.Core.Tools
             return SelectedRulers.ToList();
         }
 
+        /// <summary>按当前范围与“包含不完整标尺”设置实际会被处理的标尺（V-137 / V-146 的统计口径，MARK-01 的标记范围）。</summary>
+        public List<RulerRecord> ExecutionCandidates(IReadOnlyList<ModelDescriptor> allModels) =>
+            ResolveScopeCandidates(allModels)
+                .Where(r => r.Assessment.DeleteEligible && (r.Assessment.Status == RulerStatus.Complete || IncludeIncomplete))
+                .ToList();
+
         public void EmitRangeStatus(IReadOnlyList<ModelDescriptor> allModels)
         {
             var cands = ResolveScopeCandidates(allModels);

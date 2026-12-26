@@ -25,9 +25,56 @@ namespace ElevationScale.UI
             Padding = new Padding(6),
         };
         readonly ToolTip _tip = new ToolTip();
+        bool _suppressCallbacks;
         public Action<string> StatusSink { get; set; }
+
+        /// <summary>
+        /// 参数变化回调的执行入口。宿主工具在此接入自己的异常边界：回调里未处理的异常会使宿主进程退出，
+        /// 由工具捕获后报告并退出工具。未设置时直接执行。
+        /// </summary>
+        public Action<Action> CallbackRunner { get; set; }
+
+        void Run(Action callback)
+        {
+            if (CallbackRunner != null) CallbackRunner(callback);
+            else callback();
+        }
+
+        Action<T> Routed<T>(Action<T> callback) => callback == null ? null : new Action<T>(v => Run(() => callback(v)));
+        Action Routed(Action callback) => callback == null ? null : new Action(() => Run(callback));
         public TableLayoutPanel Table => _table;
         public ToolTip ToolTipControl => _tip;
+
+        /// <summary>视口动态联动面板显示值（不触发校验报警或递归回调；用户正在该框内输入时不覆盖）。</summary>
+        public void SetSilentText(TextBox box, string text)
+        {
+            if (box == null || box.IsDisposed || box.Focused || box.Text == text) return;
+            _suppressCallbacks = true;
+            try
+            {
+                box.Text = text;
+                if (box.BackColor != SystemColors.Window) box.BackColor = SystemColors.Window;
+                _tip.SetToolTip(box, "");
+            }
+            finally { _suppressCallbacks = false; }
+        }
+
+        public void SetSilentChecked(CheckBox box, bool isChecked)
+        {
+            if (box == null || box.IsDisposed || box.Checked == isChecked) return;
+            _suppressCallbacks = true;
+            try { box.Checked = isChecked; }
+            finally { _suppressCallbacks = false; }
+        }
+
+        public void SetSilentCombo(ComboBox box, string text)
+        {
+            if (box == null || box.IsDisposed || text == null || !box.Items.Contains(text)) return;
+            if (Equals(box.SelectedItem, text)) return;
+            _suppressCallbacks = true;
+            try { box.SelectedItem = text; }
+            finally { _suppressCallbacks = false; }
+        }
 
         public ToolSettingsPanel()
         {
@@ -40,28 +87,21 @@ namespace ElevationScale.UI
             Controls.Add(_table);
         }
 
-        public void ClearRows()
-        {
-            _table.SuspendLayout();
-            _table.Controls.Clear();
-            _table.RowStyles.Clear();
-            _table.RowCount = 0;
-            _table.ResumeLayout();
-        }
-
         public ComboBox AddCombo(string label, IEnumerable<string> items, string current, Action<string> onChanged, bool enabled = true)
         {
+            onChanged = Routed(onChanged);
             var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Enabled = enabled, MinimumSize = new Size(130, 0) };
             foreach (var it in items) cb.Items.Add(it);
             if (current != null && cb.Items.Contains(current)) cb.SelectedItem = current;
             else if (cb.Items.Count > 0) cb.SelectedIndex = 0;
-            cb.SelectedIndexChanged += (s, e) => { if (cb.SelectedItem != null) onChanged?.Invoke(cb.SelectedItem.ToString()); };
+            cb.SelectedIndexChanged += (s, e) => { if (!_suppressCallbacks && cb.SelectedItem != null) onChanged?.Invoke(cb.SelectedItem.ToString()); };
             AddRow(null, label, cb);
             return cb;
         }
 
         public TextBox AddText(string label, string current, Action<string> onLiveChanged, bool enabled = true, bool definitionName = false)
         {
+            onLiveChanged = Routed(onLiveChanged);
             var tb = new TextBox { Text = current ?? "", Dock = DockStyle.Fill, Enabled = enabled, MinimumSize = new Size(130, 0) };
             tb.TextChanged += (s, e) => onLiveChanged?.Invoke(tb.Text);
             if (definitionName)
@@ -74,6 +114,7 @@ namespace ElevationScale.UI
         {
             box.TextChanged += (s, e) =>
             {
+                if (_suppressCallbacks) return;
                 var error = validate();
                 box.BackColor = error == null ? SystemColors.Window : Color.MistyRose;
                 _tip.SetToolTip(box, error ?? "");
@@ -87,6 +128,7 @@ namespace ElevationScale.UI
 
         public TextBox AddNumber(string label, Func<double> getter, Action<double> setter, bool mustBePositive = false, bool enabled = true, string format = "0.000")
         {
+            setter = Routed(setter);
             var tb = new TextBox
             {
                 Text = getter().ToString(format, CultureInfo.InvariantCulture),
@@ -120,6 +162,7 @@ namespace ElevationScale.UI
                 if (e.KeyCode == Keys.Enter)
                 {
                     CommitValue();
+                    _table.Focus();
                     e.Handled = true;
                     e.SuppressKeyPress = true;
                 }
@@ -146,6 +189,8 @@ namespace ElevationScale.UI
             double uorTolerance = 1e-5,
             string minErrorMessageId = "V-154")
         {
+            setter = Routed(setter);
+            lockSetter = Routed(lockSetter);
             var lockCb = new CheckBox { Text = "", AutoSize = true, Checked = lockGetter(), Anchor = AnchorStyles.Left, Margin = new Padding(0, 3, 2, 3) };
             _tip.SetToolTip(lockCb, "锁定长度");
 
@@ -158,7 +203,13 @@ namespace ElevationScale.UI
             WatchInput(tb, () => !IsNumber(tb.Text, out var value) ? label + "：请输入有效数字。"
                 : minLength > 0 && value < minLength - uorTolerance ? Messages.Format(minErrorMessageId) : null);
             bool syncing = false;
-            lockCb.CheckedChanged += (s, e) => { if (!syncing) lockSetter?.Invoke(lockCb.Checked); };
+            lockCb.CheckedChanged += (s, e) =>
+            {
+                if (syncing || _suppressCallbacks) return;
+                if (lockCb.Checked && IsNumber(tb.Text, out var curV) && (minLength <= 0 || curV >= minLength - uorTolerance))
+                    setter?.Invoke(curV);
+                lockSetter?.Invoke(lockCb.Checked);
+            };
 
             tb.KeyDown += (s, e) =>
             {
@@ -201,6 +252,7 @@ namespace ElevationScale.UI
                         syncing = false;
                         lockSetter?.Invoke(true);
                     }
+                    _table.Focus();
                     e.Handled = true;
                     e.SuppressKeyPress = true;
                 }
@@ -212,6 +264,7 @@ namespace ElevationScale.UI
 
         public CheckBox AddCheck(string label, bool current, Action<bool> onChanged, bool enabled = true)
         {
+            onChanged = Routed(onChanged);
             var cb = new CheckBox { Text = label, AutoSize = true, Checked = current, Enabled = enabled, Margin = new Padding(0, 4, 0, 4) };
             cb.CheckedChanged += (s, e) => onChanged?.Invoke(cb.Checked);
             int r = _table.RowCount++;
@@ -227,6 +280,7 @@ namespace ElevationScale.UI
         /// <summary>“模型选择”与其他条目同为一行：左侧条目名，右侧齿轮图标，单击弹出选择窗口。</summary>
         public Button AddModelSelectButton(Func<string> summaryText, Action onOpenDialog)
         {
+            onOpenDialog = Routed(onOpenDialog);
             var btn = new GearButton { AccessibleName = ModelRowText, Size = new Size(LogicalToDeviceUnits(26), Font.Height + LogicalToDeviceUnits(8)) };
             void ShowSummary() => _tip.SetToolTip(btn, ModelRowText + (summaryText == null ? "" : "：已选 " + summaryText()));
             btn.Click += (s, e) => { onOpenDialog?.Invoke(); ShowSummary(); };
@@ -240,6 +294,19 @@ namespace ElevationScale.UI
         {
             control.Dock = DockStyle.Fill;
             AddRow(null, label, control);
+            return control;
+        }
+
+        /// <summary>用于预览框：不显示左侧标签文字，控件与普通条目标签左边界对齐。</summary>
+        public T AddPreview<T>(T control) where T : Control
+        {
+            int r = _table.RowCount++;
+            _table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _table.Controls.Add(new Label { Width = 1, Height = 1 }, 0, r);
+            control.Dock = DockStyle.Fill;
+            control.Margin = new Padding(0, 2, 0, 2);
+            _table.Controls.Add(control, 1, r);
+            _table.SetColumnSpan(control, 2);
             return control;
         }
 

@@ -1,0 +1,72 @@
+# Tool 2 on a copy of the drawing that crashed at 17:59 and 18:17 ("elevation ruler.dgn"), model
+# "Default-1", layer "gcd" (elevation points: 486 shared cells, 486 tags, 3 texts and 2 lines).
+# Layer mode brings all of them into the candidate set; only the lines have linear geometry.
+#   18:17  right click finishes selection, left click confirms the axis -> group base
+#   17:59  an element already in the candidate set (a shared cell) is clicked again -> manual exclusion
+# Then the conversion is carried through: one line is valid for the chosen axis and becomes a ruler,
+# the shared cells, tags and texts must be left exactly as they were.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+find-layer gcd
+keyin MODEL ACTIVE Default-1
+wait 4000
+assert-model Default-1 3d
+assert-on-layer gcd SharedCellInstance 486
+assert-on-layer gcd Tag 486
+assert-on-layer gcd Text 3
+assert-on-layer gcd Line 2
+ruler-count
+keyin ELEVSCALE LINE
+wait 1500
+combo 按图层
+wait 1500
+combo 整组取小坐标端
+wait 600
+np-set KeepOriginal 0
+pick-layer gcd
+wait 2500
+state
+assert-candidates 977
+assert-geometryless 975
+reset
+wait 1200
+state
+assert-tool LineToRulerTool
+assert-stage AXIS
+dp 0 0 0
+wait 1200
+assert-tool LineToRulerTool
+assert-stage S4
+frames 2
+reset
+wait 600
+assert-stage AXIS
+reset
+wait 600
+assert-tool LineToRulerTool
+assert-stage SEL
+click-geometryless V-24b
+assert-tool LineToRulerTool
+reset
+wait 1000
+assert-tool LineToRulerTool
+assert-stage S4
+frames 2
+dp 0 0 0
+wait 1500
+state
+assert-stage S5
+frames 2
+dp 0 0 0
+wait 2500
+state
+assert-tool LineToRulerTool
+assert-created 1
+assert-on-layer gcd SharedCellInstance 486
+assert-on-layer gcd Tag 486
+assert-on-layer gcd Text 3
+assert-on-layer gcd Line 1
+rulers
+keyin CHOOSE ELEMENT
+wait 500
+assert-exited

@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using Bentley.DgnPlatformNET;
+using Bentley.DgnPlatformNET.Elements;
 using ElevationScale.Core;
 using ElevationScale.Core.Host;
 using ElevationScale.Core.Tools;
+using ElevationScale.Ord.Host;
 using ElevationScale.Ord.Templates;
 using ElevationScale.Ord.UI;
 using ElevationScale.UI;
@@ -17,38 +19,70 @@ namespace ElevationScale.Ord.Tools
     /// </summary>
     public sealed class ScopeTool : FlowToolBase
     {
-        readonly string _key; // tool5_sync / tool5_replace / tool6 / tool8
+        string _key; // tool5_sync / tool5_replace / tool6 / tool8
         Tool5Controller _t5;
         Tool6And8Controller _t68;
+        List<RulerRecord> _initialPreselection = new List<RulerRecord>();
         readonly SelectionFrames _frames = new SelectionFrames();
+        readonly ScopeCenterlines _scopeMarks = new ScopeCenterlines();
 
         static readonly string[] AllScopes = { "选择集", "选择集对应的标尺样式", "所有高程标尺" };
         List<RulerRecord> Selected => IsTool5 ? _t5?.SelectedRulers : _t68?.SelectedRulers;
         string Stage => IsTool5 ? _t5?.Stage : _t68?.Stage;
         string[] ScopeLabels => IsTool5 && _t5.IsReplace ? AllScopes.Take(2).ToArray() : AllScopes;
 
+        protected override bool IsManualLocateStage => Stage == "S1";
+
+        protected override bool ValidateManualLocate(Element el, DgnModelRef rootModelRef, out string reason)
+        {
+            reason = null;
+            if (Stage != "S1") return true;
+            bool isRef = rootModelRef is DgnAttachment;
+            var r = isRef ? null : RulerIndex.Find(Host, el);
+            if (r != null && Eligible(r))
+                return true;
+            string why = isRef ? "参考文件" : Tool4Controller.NonEditableReason(r);
+            reason = IsTool5
+                ? Messages.Format("V-73", new Dictionary<string, object> { ["原因"] = why })
+                : $"该标尺不可{(_t68.IsDelete ? "删除" : "打散")}：{why}";
+            return false;
+        }
+
         void SetScope(int index)
         {
             var models = Host.EnumerateModelDescriptors();
+            var keep = Selected != null && Selected.Count > 0 ? Selected.ToList() : _initialPreselection;
             if (IsTool5)
             {
                 _t5.Scope = (RangeScopeKind)index;
                 Remember();
-                _t5.Start(_t5.IsReplace, models, LibraryProvider.Current, _t5.ReplaceTarget?.DefinitionId);
+                _t5.Start(_t5.IsReplace, models, LibraryProvider.Current, _t5.ReplaceTarget?.DefinitionId, keep);
             }
             else
             {
                 _t68.Scope = (RangeScopeKind)index;
                 Remember();
-                _t68.Start(models);
+                _t68.Start(models, keep);
             }
+            Preview.Clear();
             RebuildPanel();
             RefreshPrompt();
         }
 
         void SetReplace(bool replace)
         {
-            if (replace != _t5.IsReplace) new ScopeTool(replace ? "tool5_replace" : "tool5_sync").InstallTool();
+            if (replace == _t5.IsReplace) return;
+            var keep = _t5.SelectedRulers.Count > 0 ? _t5.SelectedRulers.ToList() : _initialPreselection;
+            _key = replace ? "tool5_replace" : "tool5_sync";
+            string dgn = Host.DgnKey;
+            var models = Host.EnumerateModelDescriptors();
+            _t5.Scope = SessionMemory.Instance.Get(dgn, _key, "scope", RangeScopeKind.Selection);
+            SessionSettingsStore.LoadModelSelection(dgn, _key, _t5.ModelSelection);
+            string remTargetId = SessionMemory.Instance.Get<string>(dgn, "tool5_replace", "targetDefId", null);
+            _t5.Start(replace, models, LibraryProvider.Current, remTargetId, keep);
+            Preview.Clear();
+            RebuildPanel();
+            RefreshPrompt();
         }
 
         protected override IReadOnlyList<OptionGroup> ArrowOptions()
@@ -94,6 +128,25 @@ namespace ElevationScale.Ord.Tools
         protected override void OnDynamics(DgnButtonEvent ev)
         {
             if (Selected != null) _frames.Draw(Selected);
+            DrawScopeMarks();
+        }
+
+        /// <summary>MARK-01：所有范围的待处理标尺在活动 Model 中显示逻辑中心线，手选外框不替代中心线。</summary>
+        void DrawScopeMarks()
+        {
+            var scope = IsTool5 ? _t5?.Scope : _t68?.Scope;
+            if (scope == null || Selected == null) { _scopeMarks.Clear(); return; }
+            var sel = IsTool5 ? _t5.ModelSelection : _t68.ModelSelection;
+            string key = string.Join("|", _key, Stage, scope, Host.ActiveModel, OrdHost.ContentVersion,
+                string.Join(",", Selected.Select(x => x.Instance?.InstanceId)),
+                sel.ScopeFilter, string.Join(",", sel.RememberedIds), IsTool5 ? "" : _t68.IncludeIncomplete.ToString());
+            _scopeMarks.Draw(key, () =>
+            {
+                var models = Host.EnumerateModelDescriptors();
+                var targets = IsTool5 ? _t5.EditableExecutionSet(models) : _t68.ExecutionCandidates(models);
+                var marked = RulerMarks.ScopeIncluded(targets, null, Host.ActiveModel, out int omitted);
+                return (marked.Select(x => x.Instance).ToList(), omitted);
+            });
         }
 
         public ScopeTool(string key) { _key = key; }
@@ -104,6 +157,7 @@ namespace ElevationScale.Ord.Tools
         {
             string dgn = Host.DgnKey;
             var models = Host.EnumerateModelDescriptors();
+            _initialPreselection = SelectionSetReader.Rulers(Host);
 
             if (IsTool5)
             {
@@ -112,7 +166,7 @@ namespace ElevationScale.Ord.Tools
                 _t5.Scope = SessionMemory.Instance.Get(dgn, _key, "scope", RangeScopeKind.Selection);
                 SessionSettingsStore.LoadModelSelection(dgn, _key, _t5.ModelSelection);
                 string remTargetId = SessionMemory.Instance.Get<string>(dgn, "tool5_replace", "targetDefId", null);
-                _t5.Start(rep, models, LibraryProvider.Current, remTargetId, SelectionSetReader.Rulers(Host));
+                _t5.Start(rep, models, LibraryProvider.Current, remTargetId, _initialPreselection);
             }
             else
             {
@@ -126,7 +180,7 @@ namespace ElevationScale.Ord.Tools
                     _t68.CenterlineTemplate = SessionMemory.Instance.Get(dgn, _key, "tpl", FirstUseDefaults.ElementTemplate);
                 }
                 SessionSettingsStore.LoadModelSelection(dgn, _key, _t68.ModelSelection);
-                _t68.Start(models, SelectionSetReader.Rulers(Host));
+                _t68.Start(models, _initialPreselection);
             }
 
             RebuildPanel();
@@ -172,7 +226,7 @@ namespace ElevationScale.Ord.Tools
                         () =>
                         {
                             var models = Host.EnumerateModelDescriptors();
-                            using (var dlg = new ModelSelectDialog(models, _t5.ModelSelection, Host.Status))
+                            using (var dlg = new ModelSelectDialog(models, _t5.ModelSelection, Host.Status, panel))
                             {
                                 dlg.SelectionChanged += (s, e) =>
                                 {
@@ -180,7 +234,7 @@ namespace ElevationScale.Ord.Tools
                                     if (_t5.Scope == RangeScopeKind.AllRulers || _t5.Stage == "S2")
                                         _t5.EmitConfirmStatus(models, LibraryProvider.Current);
                                 };
-                                dlg.ShowDialog();
+                                dlg.ShowBeside(panel);
                             }
                         });
                 }
@@ -190,13 +244,21 @@ namespace ElevationScale.Ord.Tools
                     var defPicker = new DefinitionTreePicker { AllowEmpty = true, EmptyText = "（请选择目标定义）" };
                     defPicker.LoadDefinitions(LibraryProvider.Current.Definitions);
                     defPicker.SelectedDefinition = _t5.ReplaceTarget;
-                    defPicker.SelectedDefinitionChanged += (s, e) =>
+                    var defPreview = new PreviewBox
+                    {
+                        Height = 140,
+                        AccessibleName = "高程标尺预览",
+                    };
+                    defPreview.Show(_t5.ReplaceTarget);
+                    defPicker.SelectedDefinitionChanged += (s, e) => Guarded(() =>
                     {
                         _t5.SetReplaceTarget(defPicker.SelectedDefinition, Host.EnumerateModelDescriptors(), LibraryProvider.Current);
+                        defPreview.Show(_t5.ReplaceTarget);
                         Remember();
                         RefreshPrompt();
-                    };
+                    });
                     panel.AddCustom("高程标尺定义", defPicker);
+                    panel.AddPreview(defPreview);
                 }
 
                 OpenSettingsPanel("高程标尺同步/替代", panel);
@@ -213,7 +275,7 @@ namespace ElevationScale.Ord.Tools
                         () =>
                         {
                             var models = Host.EnumerateModelDescriptors();
-                            using (var dlg = new ModelSelectDialog(models, _t68.ModelSelection, Host.Status))
+                            using (var dlg = new ModelSelectDialog(models, _t68.ModelSelection, Host.Status, panel))
                             {
                                 dlg.SelectionChanged += (s, e) =>
                                 {
@@ -221,7 +283,7 @@ namespace ElevationScale.Ord.Tools
                                     if (_t68.Scope == RangeScopeKind.AllRulers)
                                         _t68.EmitRangeStatus(models);
                                 };
-                                dlg.ShowDialog();
+                                dlg.ShowBeside(panel);
                             }
                         });
                 }
@@ -241,7 +303,7 @@ namespace ElevationScale.Ord.Tools
                     };
                     tplPicker.LoadCatalog(ElementTemplateService.ReadCatalog);
                     tplPicker.SelectedPath = _t68.CenterlineTemplate;
-                    tplPicker.SelectedPathChanged += (s, e) => { _t68.CenterlineTemplate = tplPicker.SelectedPath; Remember(); };
+                    tplPicker.SelectedPathChanged += (s, e) => Guarded(() => { _t68.CenterlineTemplate = tplPicker.SelectedPath; Remember(); });
                     panel.AddCustom("元素模板", tplPicker);
                 }
 
@@ -311,8 +373,11 @@ namespace ElevationScale.Ord.Tools
         {
             if (!_t68.RequestOpenConfirmDialog(models, out var cands)) return;
 
-            // V-131-E：仅高亮活动 Model 中待处理标尺
-            Preview.Redraw(Preview.RulerFrames(cands.Where(r => r.Assessment.DeleteEligible)).ToList());
+            // V-131-E：所有待处理标尺均画中心线；手动选中的另画外框。
+            var eligible = cands.Where(r => r.Assessment.DeleteEligible).ToList();
+            var manual = eligible.Where(r => Selected.Any(r.SameLocalInstance)).ToList();
+            var included = RulerMarks.ScopeIncluded(eligible, null, Host.ActiveModel, out _);
+            Preview.Redraw(Preview.RulerFrames(manual).Concat(Preview.Centerlines(included.Select(r => r.Instance))).ToList());
             using (var dlg = new RemovalConfirmDialog(
                 _t68.IsDelete,
                 cands,
@@ -344,6 +409,7 @@ namespace ElevationScale.Ord.Tools
             {
                 Host.Prompt(_t68.CurrentCursorPrompt());
             }
+            SyncInteractionUi();
         }
     }
 }

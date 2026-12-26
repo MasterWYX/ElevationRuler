@@ -8,13 +8,15 @@
     <RootNamespace>ERHarness</RootNamespace>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
     <HostDir Condition="'$(HostDir)' == ''">D:\Program Files\Bentley\OpenRoadsUltimateChina 2025.00\OpenRoadsUltimateChina</HostDir>
+    <PluginDir Condition="'$(PluginDir)' == ''">..\..\dist\ORDCN2025</PluginDir>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="Bentley.Interop.MicroStationDGN"><HintPath>$(HostDir)\Assemblies\Bentley.Interop.MicroStationDGN.dll</HintPath><EmbedInteropTypes>true</EmbedInteropTypes><Private>false</Private></Reference>
-    <Reference Include="ElevationScale.UI"><HintPath>..\..\dist\ORDCN2025-Search\ElevationScale.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ElevationScale.UI"><HintPath>$(PluginDir)\ElevationScale.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ElevationScale.Core"><HintPath>$(PluginDir)\ElevationScale.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="ustation"><HintPath>$(HostDir)\ustation.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.DgnPlatformNET"><HintPath>$(HostDir)\Bentley.DgnPlatformNET.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.DgnDisplayNet"><HintPath>$(HostDir)\Bentley.DgnDisplayNet.dll</HintPath><Private>false</Private></Reference>
@@ -22,6 +24,10 @@
     <Reference Include="Bentley.GeometryNET.Structs"><HintPath>$(HostDir)\Bentley.GeometryNET.Structs.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.General.1.0"><HintPath>$(HostDir)\Assemblies\ECFramework\Bentley.General.1.0.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.MicroStation.Interfaces.1.0"><HintPath>$(HostDir)\Assemblies\Bentley.MicroStation.Interfaces.1.0.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.Platform"><HintPath>$(HostDir)\Assemblies\ECFramework\Bentley.Platform.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.ECObjects3"><HintPath>$(HostDir)\Assemblies\ECFramework\Bentley.ECObjects3.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.CifNET.SDK.4.0"><HintPath>$(HostDir)\Cif\Bentley.CifNET.SDK.4.0.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.CifNET.GeometryModel.SDK.4.0"><HintPath>$(HostDir)\Cif\Bentley.CifNET.GeometryModel.SDK.4.0.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="commands.xml" LogicalName="CommandTable.xml" />

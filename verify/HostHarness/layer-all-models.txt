@@ -1,0 +1,6 @@
+# Used-layer collection over every model of the drawing, not only the active one.
+# The model with the most cell headers (invalid level handles) is not the active model.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+level-scan
+assert-layers-all

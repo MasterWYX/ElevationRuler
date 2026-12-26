@@ -69,6 +69,42 @@ public class Tool6And7And8Tests
         Assert.False(RulerVisibilityEvaluator.IsVisible(emptyGroupAssess, new[] { new ViewportMemberVisibility { HasAnyDisplayableMember = true } }));
     }
 
+    // MARK-01：删除 / 打散的范围带入标尺；结构不完整标尺是否计入随“包含不完整标尺”而定
+    [Fact]
+    public void MARK_01_T6_ScopeMarks_FollowExecutionSet()
+    {
+        var h = new FakeHost();
+        var svc = new RulerService(h);
+        var other = new RulerDefinition { DefinitionId = "20000000-0000-0000-0000-000000000002", StyleNo = 2, Name = "2m" };
+        RulerService.CreateRequest Req(RulerDefinition def, double x) => new RulerService.CreateRequest
+        {
+            Model = "Default", Definition = def, Axis = Axis.Y, Start = new[] { x, 0, 0 }, End = new[] { x, 4, 0 },
+            C0 = 0, E0 = 0, K = 1, Source = SourceTool.Tool3, Mode = BaseMode.Draw,
+        };
+        svc.Create(new[] { Req(Def1(), 1), Req(Def1(), 5), Req(Def1(), 9), Req(other, 13) }, out _);
+
+        // x = 9 的标尺混入外部图元，成为结构不完整标尺
+        var broken = h.GroupsIn("Default").Values.Single(g => g.Inst.Start[0] == 9);
+        broken.Members.Add(88888);
+
+        var models = Models();
+        var t6 = new Tool6And8Controller(isDelete: true, h, svc) { Scope = RangeScopeKind.SelectionStyle, IncludeIncomplete = false };
+        t6.ModelSelection.Initialize(models, "Default");
+        t6.Start(models);
+        var picked = h.EnumerateRulers("Default").Single(r => r.Instance.Start[0] == 1);
+        t6.SelectedRulers.Add(picked);
+
+        var marked = RulerMarks.ScopeIncluded(t6.ExecutionCandidates(models), null, "Default", out _);
+        Assert.Equal(new[] { 1.0, 5.0 }, marked.Select(r => r.Instance.Start[0]).OrderBy(x => x).ToArray());
+
+        t6.IncludeIncomplete = true;
+        marked = RulerMarks.ScopeIncluded(t6.ExecutionCandidates(models), null, "Default", out _);
+        Assert.Equal(new[] { 1.0, 5.0, 9.0 }, marked.Select(r => r.Instance.Start[0]).OrderBy(x => x).ToArray());
+
+        t6.Scope = RangeScopeKind.Selection;
+        Assert.Single(RulerMarks.ScopeIncluded(t6.ExecutionCandidates(models), null, "Default", out _));
+    }
+
     [Fact]
     public void TC_T6_03_09_18_20_And_T8_02_SafeIntersection_CenterlineOmission_IncompleteOnlyFlow_AndExplodeOddHidden()
     {
@@ -242,25 +278,36 @@ public class Tool6And7And8Tests
             host.LiveItems[it.Id] = it;
 
         t7.Start();
+        Assert.Equal("左键添加或移除线元，右键选择完成", t7.CurrentCursorPrompt());
         foreach (var it in new[] { iNegX, iTieYZ, iLocked, iDeletedLater, iWriteFail })
             Assert.True(t7.TryAcceptCandidate(it));
+
+        // 验证 S1 ToggleCandidate 支持点击移除与再次加入
+        Assert.False(t7.ToggleCandidate(iNegX));
+        Assert.Equal(4, t7.Selected.Count);
+        Assert.True(t7.ToggleCandidate(iNegX));
+        Assert.Equal(5, t7.Selected.Count);
 
         // 标尺成员与失败诊断 Cell 一律拒绝（13.2）
         Assert.False(t7.TryAcceptCandidate(new OrthoInputItem { Id = "bad", IsRulerMember = true, SubElements = iNegX.SubElements }));
         Assert.False(t7.TryAcceptCandidate(new OrthoInputItem { Id = "bad2", IsFailedDiagnosticCell = true, SubElements = iNegX.SubElements }));
 
-        // 进入 S2 Preview：验证中点方向箭头（TC-T7-13）
+        // 进入 S2 Preview：验证提示词与中点方向箭头（TC-T7-13）
         Assert.False(t7.HandleReset());
         Assert.Equal("S2", t7.Stage);
+        Assert.Equal("左键确认，右键返回", t7.CurrentCursorPrompt());
         var previews = t7.BuildPreview();
         Assert.Equal(5, previews.Count);
-        Assert.Equal(Axis.X, previews[0].Arrow.Axis);
-        Assert.Equal(-1, previews[0].Arrow.Sign); // 保持 -X 原走向
-        Assert.Equal(Axis.Z, previews[1].Arrow.Axis); // 候选 {Y,Z} 取 Z
+        var pNeg = previews.Single(p => p.Source.Id == "1");
+        Assert.Equal(Axis.X, pNeg.Arrow.Axis);
+        Assert.Equal(-1, pNeg.Arrow.Sign); // 保持 -X 原走向
 
-        // 勾选“切换方向” → 箭头全部反向
+        // 勾选“切换方向” → 空间线段端点集合不变，起终点反转且箭头反向
         t7.SwitchDirection = true;
-        Assert.Equal(1, t7.BuildPreview()[0].Arrow.Sign);
+        var pNegFlipped = t7.BuildPreview().Single(p => p.Source.Id == "1");
+        Assert.Equal(1, pNegFlipped.Arrow.Sign);
+        Assert.Equal(pNeg.Result.SubElements[0][1], pNegFlipped.Result.SubElements[0][0]);
+        Assert.Equal(pNeg.Result.SubElements[0][0], pNegFlipped.Result.SubElements[0][1]);
         t7.SwitchDirection = false;
 
         // 全局阻断验证（TC-T7-08）：设置失效模板时整批阻断，不写模型、不建失败 Cell，保留选择
@@ -289,7 +336,7 @@ public class Tool6And7And8Tests
         Assert.Equal(new[] { 2.0, 6.0, 0.0 }, host.CreatedCells[0].Origin); // Range Center
         Assert.Contains("自动（X 1 条 / Y 1 条 / Z 1 条）", sum.MessageWindowText);
         Assert.Contains("切换方向=否", sum.MessageWindowText);
-        Assert.DoesNotContain("反向", sum.MessageWindowText);
+        Assert.DoesNotContain("矢量方向反转", sum.MessageWindowText);
         Assert.Equal("S1", t7.Stage);
         Assert.Empty(t7.Selected);
     }

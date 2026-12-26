@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 部署方式探针：不引用任何插件程序集，只用于在隔离的宿主进程里验证“按完整路径直接加载插件”。不随插件交付。 -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>ERProbe</AssemblyName>
+    <RootNamespace>ERProbe</RootNamespace>
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+    <HostDir Condition="'$(HostDir)' == ''">D:\Program Files\Bentley\OpenRoadsUltimateChina 2025.00\OpenRoadsUltimateChina</HostDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="Bentley.Interop.MicroStationDGN"><HintPath>$(HostDir)\Assemblies\Bentley.Interop.MicroStationDGN.dll</HintPath><EmbedInteropTypes>true</EmbedInteropTypes><Private>false</Private></Reference>
+    <Reference Include="ustation"><HintPath>$(HostDir)\ustation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.DgnPlatformNET"><HintPath>$(HostDir)\Bentley.DgnPlatformNET.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.GeometryNET"><HintPath>$(HostDir)\Bentley.GeometryNET.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.GeometryNET.Structs"><HintPath>$(HostDir)\Bentley.GeometryNET.Structs.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.MicroStation.Interfaces.1.0"><HintPath>$(HostDir)\Assemblies\Bentley.MicroStation.Interfaces.1.0.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="commands.xml" LogicalName="CommandTable.xml" />
+  </ItemGroup>
+</Project>

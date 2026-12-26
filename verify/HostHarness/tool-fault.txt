@@ -1,0 +1,33 @@
+# Exception boundary of the tools: an unhandled managed exception in a tool callback used to end the
+# host process. A fault is injected (the tool's controller is set to null, so the next right click
+# throws); the host must stay alive, the tool must exit and report, and tools must start again.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+keyin ELEVSCALE LINE
+wait 1200
+assert-tool LineToRulerTool
+break-tool
+reset
+wait 1500
+assert-exited
+assert-status 内部错误
+keyin ELEVSCALE LINE
+wait 1200
+assert-tool LineToRulerTool
+keyin CHOOSE ELEMENT
+wait 600
+assert-exited
+keyin ELEVSCALE DELETE
+wait 1200
+assert-tool ScopeTool
+break-tool
+dp 0 0 0
+wait 1500
+assert-exited
+assert-status 内部错误
+keyin ELEVSCALE DRAW
+wait 1200
+assert-tool DrawRulerTool
+keyin CHOOSE ELEMENT
+wait 600
+assert-exited

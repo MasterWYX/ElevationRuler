@@ -1,0 +1,39 @@
+# 非构造参数调整：按小坐标端显示与编辑。仅通过 HostHarness 在隔离的 ERTest DGN 副本上运行。
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1000
+# 标尺范围 Y 10000～10005，基准坐标 9990（不在小坐标端）、基准高程 0：小坐标端的实际高程为 10
+seedruler 9990 0
+window 9995 9998 10005 10008
+keyin CHOOSE NONE
+keyin ELEVSCALE EDIT np
+wait 800
+dp 10000 10002.5 0
+wait 600
+state
+hud
+assert-np 10
+# 不修改直接左键空白：无变化，基准坐标不改写
+dp 10003 10007 0
+wait 800
+assert-seed 9990 10 1
+# 仅修改竖向放大倍数：小坐标端高程保持 10，基准坐标改记为小坐标端
+dp 10000 10002.5 0
+wait 600
+assert-np 10
+np-set NpVerticalScale 2
+dp 10003 10007 0
+wait 1000
+assert-seed 10000 10 2
+# 将基准高程改为 20：小坐标端高程为 20，长度不变
+dp 10000 10002.5 0
+wait 600
+assert-np 10
+np-set NpBaseElevation 20
+dp 10003 10007 0
+wait 1000
+assert-seed 10000 20 2
+reset
+wait 300
+reset
+wait 300
+assert-exited

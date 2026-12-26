@@ -145,7 +145,8 @@ namespace ElevationScale.Ord.Host
                     if (!string.IsNullOrEmpty(w) && warnings != null && !warnings.Contains(w))
                         warnings.Add(w);
                     if (m.Filled) RulerElementBuilder.ApplyFill(el);
-                    if (m.OddHidden) el.IsInvisible = true;
+                    // 仅“仅标注奇数高程”可显式隐藏；其余成员强制可见，避免模板/活动设置将成员意外写成不可见。
+                    el.IsInvisible = m.OddHidden;
                     if (el.AddToModel() != StatusInt.Success)
                         throw new HostException("图元写入失败：" + m.Role);
                     createdElements.Add(el);
@@ -395,7 +396,7 @@ namespace ElevationScale.Ord.Host
                     {
                         var el = dm.FindElementById(ElementIdUtil.FromLong(id));
                         if (el == null || el.IsDeleted || el.IsInvisible) continue;
-                        var lvl = dm.GetLevelCache().GetLevel(el.LevelId);
+                        var lvl = Levels.Find(dm.GetLevelCache(), el.LevelId);
                         if (lvl != null && (!lvl.Display || lvl.Frozen)) continue;
                         if (vInfo != null && vInfo.GetEffectiveLevelDisplay(out bool effOn, dm, el.LevelId) == ViewInfoStatus.Success && !effOn)
                             continue;
@@ -422,7 +423,6 @@ namespace ElevationScale.Ord.Host
                     OutputMessagePriority.Information, t, t, NotifyTextAttributes.None, OutputMessageAlert.None));
             }
             catch (Exception) { }
-            CursorHud.Notify(t);
         }
 
         public void Prompt(string t)

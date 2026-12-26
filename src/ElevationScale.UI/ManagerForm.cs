@@ -30,16 +30,22 @@ namespace ElevationScale.UI
         readonly Func<List<RulerDefinition>> _dgnSnapshotProvider;
         readonly Func<string, bool> _templateExists;
         readonly Func<string, bool> _textStyleExists;
+        readonly Func<string, string> _applyLibraryPath;
 
         readonly SplitContainer _split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
+        Panel _leftPanel;
+        Panel _rightPanel;
+        FlowLayoutPanel _bottomLeft;
+        FlowLayoutPanel _bottomRight;
         const string SearchPrompt = "搜索高程标尺名称";
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr wParam, string text);
-        readonly TextBox _search = new TextBox { Dock = DockStyle.Fill, AccessibleName = SearchPrompt };
+        readonly TextBox _search = new TextBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, AccessibleName = SearchPrompt };
         readonly Label _notice = new Label { Dock = DockStyle.Bottom, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
         readonly TreeView _tree = new TreeView
         {
             Dock = DockStyle.Fill,
+            BorderStyle = BorderStyle.None,
             HideSelection = false,
             Scrollable = true,
             LabelEdit = true,
@@ -53,6 +59,9 @@ namespace ElevationScale.UI
         readonly Button _action = new Button { Text = "新建", AutoSize = true };
         readonly Button _import = new Button { Text = "导入", AutoSize = true };
         readonly Button _export = new Button { Text = "导出", AutoSize = true };
+        readonly GearButton _libraryPathButton = new GearButton { AccessibleName = "高程标尺库文件存储路径" };
+        readonly ToolTip _toolTip = new ToolTip();
+        string _selectedLibraryPath;
 
         readonly HashSet<string> _multiIds = new HashSet<string>(StringComparer.Ordinal);
         readonly Dictionary<int, string> _draftNames = new Dictionary<int, string>();
@@ -76,10 +85,14 @@ namespace ElevationScale.UI
         public SplitContainer Splitter => _split;
         public IReadOnlyCollection<string> MultiSelectedIds => _multiIds;
 
+        /// <summary>T1-17 / TECH-23：本次已切换到的定义库路径；非空时管理器随即关闭，由宿主按新库重新打开。</summary>
+        public string AppliedLibraryPath { get; private set; }
+
         /// <summary>测试钩子：可接管删除确认、关闭保存提示、导入前未保存提示，避免无头单测阻塞弹窗。</summary>
         public Func<int, bool> ConfirmDeletePrompt { get; set; }
         public Func<DialogResult> UnsavedClosePrompt { get; set; }
         public Func<DialogResult> UnsavedImportPrompt { get; set; }
+        public Func<DialogResult> UnsavedExportPrompt { get; set; }
 
         public ManagerForm(
             DefinitionLibrary lib,
@@ -95,9 +108,11 @@ namespace ElevationScale.UI
             Func<string, bool> textStyleExists = null,
             Action<string> statusSink = null,
             Action<string> messageSink = null,
-            Func<string, PreviewTypeface> resolveTypeface = null)
+            Func<string, PreviewTypeface> resolveTypeface = null,
+            Func<string, string> applyLibraryPath = null)
         {
             _lib = lib ?? throw new ArgumentNullException(nameof(lib));
+            _applyLibraryPath = applyLibraryPath;
             _mode = mode;
             _m = new ManagerModel(lib);
             _dgnKey = dgnKey ?? "default";
@@ -107,6 +122,7 @@ namespace ElevationScale.UI
             _textStyleExists = textStyleExists;
             _statusSink = statusSink;
             _messageSink = messageSink;
+            _selectedLibraryPath = _lib.Path ?? "";
 
             Text = mode == Mode.ConstructAdjust
                 ? "标尺构造参数调整"
@@ -116,18 +132,20 @@ namespace ElevationScale.UI
             StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = false;
             MaximizeBox = false;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
             SizeGripStyle = SizeGripStyle.Hide;
             ShowInTaskbar = false;
-            ClientSize = new Size(LogicalToDeviceUnits(492), LogicalToDeviceUnits(560));
-            MinimumSize = new Size(LogicalToDeviceUnits(462), 0);
+            ClientSize = new Size(LogicalToDeviceUnits(434), LogicalToDeviceUnits(520));
 
-            _params = new ParamPanel(templateCatalogLoader, textStyles) { Dock = DockStyle.Fill, AutoScroll = true };
-            _preview.Height = LogicalToDeviceUnits(180);
+            _params = new ParamPanel(templateCatalogLoader, textStyles) { Dock = DockStyle.Fill, AutoScroll = false };
+            _preview.Dock = DockStyle.Fill;
+            _preview.Margin = Padding.Empty;
             _preview.ResolveTypeface = resolveTypeface;
             _preview.ReportStyleIssue = ReportStatus;
             _notice.Height = Font.Height + LogicalToDeviceUnits(5);
             _notice.Padding = new Padding(6, 0, 6, 0);
             _notice.ForeColor = Color.Firebrick;
+            _notice.Visible = false;
 
             TreeHighlight.Attach(_tree, n => n.Tag is RulerDefinition d && _multiIds.Count > 1 && _multiIds.Contains(d.DefinitionId));
             if (mode == Mode.Normal && _params.DefaultTextStyleKey != null)
@@ -137,64 +155,135 @@ namespace ElevationScale.UI
             leftTreeHost.Controls.Add(_tree);
             leftTreeHost.Controls.Add(_emptyLabel);
 
-            var bottomLeft = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 4, 0, 0) };
-            bottomLeft.Controls.Add(_import);
-            bottomLeft.Controls.Add(_export);
+            int btnW = LogicalToDeviceUnits(66);
+            int btnGap = LogicalToDeviceUnits(6);
+            int gearGap = LogicalToDeviceUnits(4);
+            int gearW = LogicalToDeviceUnits(24);
+            foreach (var b in new[] { _import, _export, _action }) b.Width = btnW;
+            _import.Margin = new Padding(0, 0, btnGap, 0);
+            _export.Margin = new Padding(0, 0, gearGap, 0);
+            _libraryPathButton.Size = new Size(gearW, _export.Height);
+            _libraryPathButton.Margin = Padding.Empty;
+            _toolTip.SetToolTip(_libraryPathButton, "高程标尺库文件存储路径");
 
-            var searchBar = new Panel { Dock = DockStyle.Top, Height = _search.PreferredHeight + LogicalToDeviceUnits(5) };
-            var clear = new Button { Text = "×", Dock = DockStyle.Right, Width = _search.PreferredHeight,
-                AccessibleName = "清除搜索", FlatStyle = FlatStyle.Flat, Visible = false };
+            _bottomLeft = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                AutoSize = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                Padding = new Padding(0, LogicalToDeviceUnits(6), 0, 0),
+                Margin = Padding.Empty,
+                WrapContents = false,
+            };
+            _bottomLeft.Controls.Add(_import);
+            _bottomLeft.Controls.Add(_export);
+            _bottomLeft.Controls.Add(_libraryPathButton);
+
+            var searchBar = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(LogicalToDeviceUnits(4), LogicalToDeviceUnits(3), LogicalToDeviceUnits(2), LogicalToDeviceUnits(2)),
+                Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(4)),
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = SystemColors.Window,
+            };
+            var searchRow = new Panel { Dock = DockStyle.Fill };
+            var clear = new Button
+            {
+                Text = "×",
+                Dock = DockStyle.Right,
+                Width = _search.PreferredHeight + LogicalToDeviceUnits(4),
+                AccessibleName = "清除搜索",
+                FlatStyle = FlatStyle.Flat,
+                Visible = false,
+            };
             clear.FlatAppearance.BorderSize = 0;
             clear.Click += (s, e) => { _search.Clear(); _search.Focus(); };
             _search.HandleCreated += (s, e) => SendMessage(_search.Handle, 0x1501, (IntPtr)1, SearchPrompt);
             _search.TextChanged += (s, e) => clear.Visible = _search.TextLength > 0;
+            _search.EnabledChanged += (s, e) => searchBar.BackColor = _search.Enabled ? SystemColors.Window : SystemColors.Control;
             _search.KeyDown += (s, e) =>
             {
                 if (e.KeyCode != Keys.Escape || _search.TextLength == 0) return;
                 _search.Clear();
                 e.SuppressKeyPress = true;
             };
-            searchBar.Controls.Add(_search);
-            searchBar.Controls.Add(clear);
-            var left = new Panel { Dock = DockStyle.Fill, Padding = new Padding(5, 6, 2, 6) };
-            left.Controls.Add(leftTreeHost);
-            left.Controls.Add(searchBar);
-            left.Controls.Add(_preview);
-            left.Controls.Add(bottomLeft);
-            _split.Panel1.Controls.Add(left);
+            searchRow.Controls.Add(_search);
+            searchRow.Controls.Add(clear);
+            searchBar.Controls.Add(searchRow);
 
-            var bottomRight = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 4, 0, 0) };
-            foreach (var b in new[] { _import, _export, _action }) b.Width = LogicalToDeviceUnits(66);
+            var treePanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = SystemColors.Window,
+                Padding = new Padding(1),
+                Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(6)),
+            };
+            _tree.EnabledChanged += (s, e) => treePanel.BackColor = _tree.Enabled ? SystemColors.Window : SystemColors.Control;
+            treePanel.Controls.Add(leftTreeHost);
+
+            int searchRowH = _search.PreferredHeight + LogicalToDeviceUnits(8) + searchBar.Margin.Vertical;
+            int previewRowH = LogicalToDeviceUnits(195);
+            var leftMain = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                RowCount = 3,
+                ColumnCount = 1,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+            };
+            leftMain.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            leftMain.RowStyles.Add(new RowStyle(SizeType.Absolute, searchRowH));
+            leftMain.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            leftMain.RowStyles.Add(new RowStyle(SizeType.Absolute, previewRowH));
+            leftMain.Controls.Add(searchBar, 0, 0);
+            leftMain.Controls.Add(treePanel, 0, 1);
+            leftMain.Controls.Add(_preview, 0, 2);
+
+            int padOuter = LogicalToDeviceUnits(6);
+            int padInner = LogicalToDeviceUnits(2);
+            int padVert = LogicalToDeviceUnits(6);
+            _split.SplitterWidth = LogicalToDeviceUnits(4);
+
+            _leftPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(padOuter, padVert, padInner, padVert) };
+            _leftPanel.Controls.Add(leftMain);
+            _leftPanel.Controls.Add(_bottomLeft);
+            _split.Panel1.Controls.Add(_leftPanel);
+
+            _bottomRight = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                AutoSize = false,
+                FlowDirection = FlowDirection.RightToLeft,
+                Padding = new Padding(0, LogicalToDeviceUnits(6), 0, 0),
+                Margin = Padding.Empty,
+                WrapContents = false,
+            };
+            _action.Margin = Padding.Empty;
             if (mode == Mode.ConstructAdjust)
             {
-                var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
-                bottomRight.Controls.Add(cancel);
+                var cancel = new Button { Text = "取消", AutoSize = true, Width = btnW, Margin = new Padding(btnGap, 0, 0, 0), DialogResult = DialogResult.Cancel };
+                _bottomRight.Controls.Add(cancel);
                 CancelButton = cancel;
             }
             else
             {
-                var close = new Button { Text = "关闭", AutoSize = true, Width = _action.Width };
+                var close = new Button { Text = "关闭", AutoSize = true, Width = btnW, Margin = new Padding(btnGap, 0, 0, 0) };
                 close.Click += (s, e) => Close();
-                bottomRight.Controls.Add(close);
+                _bottomRight.Controls.Add(close);
             }
-            bottomRight.Controls.Add(_action);
+            _bottomRight.Controls.Add(_action);
 
-            var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(1, 6, 5, 6) };
-            right.Controls.Add(_params);
-            right.Controls.Add(bottomRight);
-            _split.Panel2.Controls.Add(right);
+            _rightPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(padInner, padVert, padOuter, padVert) };
+            _rightPanel.Controls.Add(_params);
+            _rightPanel.Controls.Add(_bottomRight);
+            _split.Panel2.Controls.Add(_rightPanel);
             Controls.Add(_split);
             Controls.Add(_notice);
 
-            int minLeft = LogicalToDeviceUnits(162);
-            int minRight = LogicalToDeviceUnits(274);
-            int defSplit = LogicalToDeviceUnits(188);
-            Load += (s, e) =>
-            {
-                ApplySplitterBounds(minLeft, minRight, SessionMemory.Instance.Get(_dgnKey, "t1", "split", defSplit));
-                FitParameterHeight();
-            };
-            DpiChanged += (s, e) => BeginInvoke((Action)FitParameterHeight);
+            Load += (s, e) => FitAndLockLayout();
+            DpiChanged += (s, e) => BeginInvoke((Action)FitAndLockLayout);
             _split.SplitterMoved += (s, e) =>
             {
                 if (IsHandleCreated)
@@ -211,6 +300,7 @@ namespace ElevationScale.UI
                 _search.Enabled = false;
                 _import.Visible = false;
                 _export.Visible = false;
+                _libraryPathButton.Visible = false;
                 EditedDefinition = (adjust ?? new RulerDefinition()).Clone();
                 EditedDefinition.Name = adjustName ?? EditedDefinition.Name;
                 _params.Bind(EditedDefinition, nameEditable: false, overrideName: EditedDefinition.Name);
@@ -227,39 +317,59 @@ namespace ElevationScale.UI
             }
         }
 
-        void FitParameterHeight()
+        void FitAndLockLayout()
         {
             if (IsDisposed) return;
-            var right = _params.Parent;
-            int content = _params.GetPreferredSize(new Size(_params.Width, 0)).Height
-                + right.Padding.Vertical + _action.Parent.GetPreferredSize(Size.Empty).Height + _notice.Height;
-            int outer = Math.Min(Screen.FromControl(this).WorkingArea.Height, content + Height - ClientSize.Height);
+            MinimumSize = Size.Empty;
             MaximumSize = Size.Empty;
-            MinimumSize = new Size(MinimumSize.Width, outer);
-            MaximumSize = new Size(SystemInformation.MaxWindowTrackSize.Width, outer);
-            Height = outer;
-        }
 
-        protected override void WndProc(ref Message m)
-        {
-            base.WndProc(ref m);
-            if (m.Msg != 0x0084) return; // WM_NCHITTEST
-            switch (m.Result.ToInt32())
+            int btnH = Math.Max(_import.PreferredSize.Height, _action.PreferredSize.Height);
+            _libraryPathButton.Size = new Size(LogicalToDeviceUnits(24), btnH);
+            int bottomBarH = btnH + LogicalToDeviceUnits(8);
+            _bottomLeft.Height = bottomBarH;
+            _bottomRight.Height = bottomBarH;
+
+            int leftContentW = _import.Width + _import.Margin.Horizontal
+                + _export.Width + _export.Margin.Horizontal
+                + _libraryPathButton.Width + _libraryPathButton.Margin.Horizontal;
+            int fixedLeftW = _leftPanel.Padding.Horizontal + leftContentW;
+            int rightColW = LogicalToDeviceUnits(242);
+            int targetClientW = fixedLeftW + _split.SplitterWidth + rightColW;
+
+            ClientSize = new Size(targetClientW, ClientSize.Height);
+            _split.IsSplitterFixed = true;
+            _split.Panel1MinSize = fixedLeftW;
+            _split.Panel2MinSize = LogicalToDeviceUnits(200);
+            _split.SplitterDistance = fixedLeftW;
+            PerformLayout();
+            _split.Panel2.PerformLayout();
+            _rightPanel.PerformLayout();
+            _params.PerformLayout();
+
+            int paramContentH = Math.Max(
+                _params.JustificationCombo.Bottom + LogicalToDeviceUnits(5),
+                _params.GetPreferredSize(new Size(_params.Width, 0)).Height);
+            int targetClientH = _rightPanel.Padding.Vertical + bottomBarH + paramContentH
+                + (_notice.Visible ? _notice.Height : 0);
+
+            int chromeH = Height - ClientSize.Height;
+            int maxOuterH = Screen.FromControl(this).WorkingArea.Height;
+            if (targetClientH + chromeH > maxOuterH)
             {
-                case 12: case 15: m.Result = (IntPtr)18; break; // 上下边缘不允许缩放
-                case 13: case 16: m.Result = (IntPtr)10; break;
-                case 14: case 17: m.Result = (IntPtr)11; break;
+                targetClientH = Math.Max(LogicalToDeviceUnits(360), maxOuterH - chromeH);
+                _params.AutoScroll = true;
             }
-        }
+            else
+            {
+                _params.AutoScroll = false;
+            }
 
-        public void ApplySplitterBounds(int minLeft, int minRight, int desiredDistance)
-        {
-            if (ClientSize.Width < minLeft + minRight + _split.SplitterWidth)
-                ClientSize = new Size(minLeft + minRight + _split.SplitterWidth + 16, ClientSize.Height);
-            _split.Panel1MinSize = minLeft;
-            _split.Panel2MinSize = minRight;
-            int maxDist = Math.Max(minLeft, _split.Width - minRight - _split.SplitterWidth);
-            _split.SplitterDistance = Math.Max(minLeft, Math.Min(desiredDistance, maxDist));
+            ClientSize = new Size(targetClientW, targetClientH);
+            _split.SplitterDistance = fixedLeftW;
+            PerformLayout();
+
+            MinimumSize = Size;
+            MaximumSize = Size;
         }
 
         void WireEvents()
@@ -289,7 +399,131 @@ namespace ElevationScale.UI
             _action.Click += (s, e) => ExecutePrimaryAction();
             _export.Click += (s, e) => ExportInteractive();
             _import.Click += (s, e) => ShowImportMenu();
+            _libraryPathButton.Click += (s, e) => ShowLibraryPathDialog();
             FormClosing += OnFormClosing;
+        }
+
+        void ShowLibraryPathDialog()
+        {
+            using (var dlg = new Form())
+            {
+                dlg.Text = "高程标尺库文件存储路径";
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.MinimizeBox = false;
+                dlg.MaximizeBox = false;
+                dlg.ShowInTaskbar = false;
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.ClientSize = new Size(LogicalToDeviceUnits(620), LogicalToDeviceUnits(88));
+
+                var row = new TableLayoutPanel
+                {
+                    Dock = DockStyle.Fill,
+                    ColumnCount = 3,
+                    RowCount = 1,
+                    Padding = new Padding(8, 8, 8, 0)
+                };
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, LogicalToDeviceUnits(42)));
+
+                var label = new Label
+                {
+                    Text = "库文件路径",
+                    AutoSize = true,
+                    Anchor = AnchorStyles.Left,
+                    ForeColor = SystemColors.GrayText,
+                    Margin = new Padding(0, 5, 8, 0)
+                };
+                var pathBox = new TextBox
+                {
+                    ReadOnly = true,
+                    Dock = DockStyle.Fill,
+                    Text = _selectedLibraryPath ?? "",
+                    BackColor = SystemColors.ControlLightLight
+                };
+                pathBox.ContextMenuStrip = new ContextMenuStrip();
+                pathBox.ContextMenuStrip.Items.Add("复制", null, (s, e) =>
+                {
+                    if (!string.IsNullOrWhiteSpace(pathBox.Text)) Clipboard.SetText(pathBox.Text);
+                });
+                var pick = new Button
+                {
+                    Text = "...",
+                    Width = LogicalToDeviceUnits(36),
+                    Height = pathBox.Height,
+                    Anchor = AnchorStyles.Left
+                };
+                pick.Click += (s, e) =>
+                {
+                    using (var fd = new OpenFileDialog { Filter = "XML 定义库|*.xml", FileName = "ElevationScaleLibrary.xml", CheckFileExists = true })
+                    {
+                        if (!string.IsNullOrWhiteSpace(pathBox.Text))
+                        {
+                            try
+                            {
+                                fd.InitialDirectory = System.IO.Path.GetDirectoryName(pathBox.Text);
+                                fd.FileName = System.IO.Path.GetFileName(pathBox.Text);
+                            }
+                            catch (Exception) { }
+                        }
+                        if (fd.ShowDialog(dlg) == DialogResult.OK)
+                            pathBox.Text = fd.FileName;
+                    }
+                };
+                row.Controls.Add(label, 0, 0);
+                row.Controls.Add(pathBox, 1, 0);
+                row.Controls.Add(pick, 2, 0);
+
+                var footer = new FlowLayoutPanel
+                {
+                    Dock = DockStyle.Bottom,
+                    AutoSize = true,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Padding = new Padding(8)
+                };
+                var ok = new Button { Text = "确定", Width = LogicalToDeviceUnits(84), DialogResult = DialogResult.OK };
+                var cancel = new Button { Text = "取消", Width = LogicalToDeviceUnits(84), DialogResult = DialogResult.Cancel };
+                footer.Controls.Add(cancel);
+                footer.Controls.Add(ok);
+
+                dlg.Controls.Add(row);
+                dlg.Controls.Add(footer);
+                dlg.AcceptButton = ok;
+                dlg.CancelButton = cancel;
+
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                TryApplyLibraryPath(pathBox.Text);
+            }
+        }
+
+        /// <summary>
+        /// T1-17 / TECH-23：采用所选定义库。文件缺失（V-60）或结构损坏（V-64）不采用；
+        /// 有未保存修改时先按关闭管理器的规则处理；生效后关闭管理器，由宿主按新库重新打开。
+        /// </summary>
+        public bool TryApplyLibraryPath(string path)
+        {
+            var next = (path ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(next)) { ReportStatus("定义库路径为空"); return false; }
+            if (SamePath(next, _lib.Path)) { ReportStatus("所选文件即当前定义库，未作更改"); return false; }
+            var nextLib = DefinitionLibrary.Open(next);
+            if (nextLib.State == LibraryState.Missing) { ReportStatus("V-60"); return false; }
+            if (nextLib.State == LibraryState.Corrupt) { ReportStatus("V-64"); return false; }
+            if (_applyLibraryPath == null) { ReportStatus("当前环境不支持切换定义库，路径未更改"); return false; }
+            if (!ResolveUnsavedBeforeLeaving()) return false;
+
+            var error = _applyLibraryPath(next);
+            if (error != null) { ReportStatus(error); return false; }
+            _selectedLibraryPath = next;
+            AppliedLibraryPath = next;
+            Close();
+            return true;
+        }
+
+        static bool SamePath(string a, string b)
+        {
+            if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) return false;
+            try { return string.Equals(System.IO.Path.GetFullPath(a), System.IO.Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+            catch (Exception) { return false; }
         }
 
         public void Rebuild(bool expandAll = false)
@@ -420,7 +654,7 @@ namespace ElevationScale.UI
         void ShowSelectedNode()
         {
             if (_mode == Mode.ConstructAdjust) return;
-            _notice.Text = "";
+            HideNotice();
             if (_multiIds.Count > 1)
             {
                 _params.Clear();
@@ -466,16 +700,11 @@ namespace ElevationScale.UI
         void RefreshPreview()
         {
             _preview.Show(_params.Current, _previewK, _params.HasParseError);
-            if (_notice.Text.Length == 0)
-            {
-                _notice.ForeColor = SystemColors.GrayText;
-                _notice.Text = _preview.TypefaceDescription;
-            }
         }
 
         void OnParamsChanged()
         {
-            _notice.Text = "";
+            HideNotice();
             string error = InputError();
             _action.Enabled = error == null && (_mode == Mode.ConstructAdjust || !_m.ReadOnly);
             if (_mode == Mode.ConstructAdjust)
@@ -721,6 +950,7 @@ namespace ElevationScale.UI
         void ExportInteractive()
         {
             if (_multiIds.Count > 1) return;
+            if (!PrepareUnsavedBeforeExport()) return;
             using (var dlg = new SaveFileDialog { Filter = "XML 定义库|*.xml", FileName = "高程标尺定义.xml" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -744,11 +974,50 @@ namespace ElevationScale.UI
 
         bool PrepareUnsavedBeforeImport()
         {
+            DialogResult AskUnsavedImportChoice()
+            {
+                using (var dlg = new Form())
+                {
+                    dlg.Text = Text;
+                    dlg.StartPosition = FormStartPosition.CenterParent;
+                    dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                    dlg.MinimizeBox = false;
+                    dlg.MaximizeBox = false;
+                    dlg.ShowInTaskbar = false;
+                    dlg.ClientSize = new Size(LogicalToDeviceUnits(430), LogicalToDeviceUnits(140));
+
+                    var label = new Label
+                    {
+                        Dock = DockStyle.Fill,
+                        Text = "模板定义修改尚未保存。",
+                        TextAlign = ContentAlignment.MiddleLeft,
+                        Padding = new Padding(16, 16, 16, 4)
+                    };
+                    var buttons = new FlowLayoutPanel
+                    {
+                        Dock = DockStyle.Bottom,
+                        FlowDirection = FlowDirection.RightToLeft,
+                        AutoSize = true,
+                        Padding = new Padding(8)
+                    };
+                    var cancel = new Button { Text = "取消导入", Width = LogicalToDeviceUnits(96), DialogResult = DialogResult.Cancel };
+                    var discard = new Button { Text = "放弃修改", Width = LogicalToDeviceUnits(96), DialogResult = DialogResult.No };
+                    var save = new Button { Text = "保存修改", Width = LogicalToDeviceUnits(96), DialogResult = DialogResult.Yes };
+                    buttons.Controls.Add(cancel);
+                    buttons.Controls.Add(discard);
+                    buttons.Controls.Add(save);
+                    dlg.Controls.Add(label);
+                    dlg.Controls.Add(buttons);
+                    dlg.AcceptButton = save;
+                    dlg.CancelButton = cancel;
+                    return dlg.ShowDialog(this);
+                }
+            }
+
             if (!_m.HasUnsaved) return true; // IE-22：二级修改本身不触发提示
             var choice = UnsavedImportPrompt != null
                 ? UnsavedImportPrompt()
-                : MessageBox.Show(this, "存在未保存的三级定义修改。\n是 = 保存修改后导入\n否 = 放弃修改后导入\n取消 = 取消导入",
-                    Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                : AskUnsavedImportChoice();
             if (choice == DialogResult.Cancel) return false;
             if (choice == DialogResult.Yes)
             {
@@ -762,6 +1031,26 @@ namespace ElevationScale.UI
             {
                 _m.DiscardUnsaved();
                 Rebuild();
+            }
+            return true;
+        }
+
+        bool PrepareUnsavedBeforeExport()
+        {
+            if (!_m.HasUnsaved) return true;
+            var choice = UnsavedExportPrompt != null
+                ? UnsavedExportPrompt()
+                : MessageBox.Show(this, "存在未保存的三级定义修改。\n是 = 保存修改后导出\n否 = 直接导出当前内容\n取消 = 取消导出",
+                    Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (choice == DialogResult.Cancel) return false;
+            if (choice == DialogResult.Yes)
+            {
+                if (_tree.SelectedNode?.Tag is RulerDefinition && InputError() is string issue)
+                { ReportStatus(issue); return false; }
+                var err = _m.Save();
+                if (err != null) { ReportStatus(err); return false; }
+                Rebuild();
+                ShowSelectedNode();
             }
             return true;
         }
@@ -803,30 +1092,31 @@ namespace ElevationScale.UI
 
         void OnFormClosing(object sender, FormClosingEventArgs e)
         {
-            if (_mode == Mode.ConstructAdjust || !_m.HasUnsaved || DialogResult == DialogResult.OK) return;
+            if (_mode == Mode.ConstructAdjust || DialogResult == DialogResult.OK) return;
+            if (!ResolveUnsavedBeforeLeaving()) e.Cancel = true;
+        }
+
+        /// <summary>关闭管理器或切换定义库前处理未保存的三级定义修改；用户取消或保存失败时返回 false。</summary>
+        bool ResolveUnsavedBeforeLeaving()
+        {
+            if (!_m.HasUnsaved) return true;
             var choice = UnsavedClosePrompt != null
                 ? UnsavedClosePrompt()
                 : MessageBox.Show(this, "存在未保存的三级定义修改。\n是 = 保存\n否 = 放弃\n取消 = 继续编辑",
                     Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
-            if (choice == DialogResult.Cancel)
-            {
-                e.Cancel = true;
-            }
-            else if (choice == DialogResult.Yes)
+            if (choice == DialogResult.Cancel) return false;
+            if (choice == DialogResult.Yes)
             {
                 if (_tree.SelectedNode?.Tag is RulerDefinition && InputError() is string issue)
-                { ReportStatus(issue); e.Cancel = true; return; }
+                { ReportStatus(issue); return false; }
                 var err = _m.Save();
-                if (err != null)
-                {
-                    ReportStatus(err);
-                    e.Cancel = true;
-                }
+                if (err != null) { ReportStatus(err); return false; }
             }
             else if (choice == DialogResult.No)
             {
                 _m.DiscardUnsaved();
             }
+            return true;
         }
 
         void ReportStatus(string codeOrText)
@@ -843,9 +1133,20 @@ namespace ElevationScale.UI
                     ["分类"] = DefinitionLibrary.CategoryNames[(_params.Current?.StyleNo ?? 1) - 1]
                 })
                 : Messages.All.ContainsKey(codeOrText) ? Messages.Format(codeOrText) : codeOrText;
+            bool wasVisible = _notice.Visible;
             _notice.ForeColor = Color.Firebrick;
             _notice.Text = msg;
+            _notice.Visible = true;
+            if (!wasVisible && IsHandleCreated) FitAndLockLayout();
             _statusSink?.Invoke(msg);
+        }
+
+        void HideNotice()
+        {
+            bool wasVisible = _notice.Visible;
+            _notice.Text = "";
+            _notice.Visible = false;
+            if (wasVisible && IsHandleCreated) FitAndLockLayout();
         }
 
         protected override void Dispose(bool disposing)

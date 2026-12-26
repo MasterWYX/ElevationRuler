@@ -40,12 +40,28 @@ namespace ElevationScale.Core.Tools
         public double[] StartPt => SubElements.First().First();
         public double[] EndPt => SubElements.Last().Last();
 
+        /// <summary>
+        /// 是否有可读取的起终点。不支持的图元类型（共享单元、圆弧、文字等）会作为“无效未排除”候选留在集合中，
+        /// 但没有直线几何；凡读取 StartPt、EndPt、RangeLow 之处必须先确认本属性为 true。
+        /// </summary>
+        public bool HasEndpoints =>
+            SubElements != null && SubElements.Count > 0 &&
+            SubElements[0] != null && SubElements[0].Count > 0 &&
+            SubElements[SubElements.Count - 1] != null && SubElements[SubElements.Count - 1].Count > 0;
+
         public double[] RangeLow
         {
             get
             {
-                var pts = SubElements.SelectMany(s => s).ToList();
-                return new[] { pts.Min(p => p[0]), pts.Min(p => p[1]), pts.Min(p => p[2]) };
+                var low = new[] { double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity };
+                if (SubElements == null) return low;
+                foreach (var part in SubElements)
+                {
+                    if (part == null) continue;
+                    foreach (var p in part)
+                        for (int i = 0; i < 3; i++) low[i] = Math.Min(low[i], p[i]);
+                }
+                return low;
             }
         }
 
@@ -57,6 +73,9 @@ namespace ElevationScale.Core.Tools
 
         public bool IsActiveCandidate => !ManuallyExcluded && !ConservativelyExcluded;
         public string CandidateKey => $"{TargetModelId}|{AttachmentPathKey}|{SourceElementId}|{ClipSegmentIndex}";
+        public bool SameIdentity(LineCandidate other) =>
+            SourceElementId == other.SourceElementId && TargetModelId == other.TargetModelId &&
+            ClipSegmentIndex == other.ClipSegmentIndex && (AttachmentPathKey ?? "") == (other.AttachmentPathKey ?? "");
     }
 
     /// <summary>T2-MODEL-12-A 人工排除记录（绑定目标 Model、参考路径、源 Element ID、原段序号与两端坐标）。</summary>
@@ -107,6 +126,10 @@ namespace ElevationScale.Core.Tools
 
         public IReadOnlyList<LineCandidate> Candidates => _candidates;
         public IReadOnlyList<ManualExclusionRecord> ManualExclusions => _manualExclusions;
+        public IReadOnlyCollection<string> SelectionModeLayers => _selectionModeLayers;
+
+        /// <summary>选择集对应图层模式下，按目标 Model 集合与图层名集合补收可见线元的宿主回调。</summary>
+        public Func<IReadOnlyList<ModelDescriptor>, IEnumerable<string>, IEnumerable<LineCandidate>> LayerLinesCollector { get; set; }
 
         public Tool2Controller(IDgnHost host, RulerService service = null)
         {
@@ -234,11 +257,19 @@ namespace ElevationScale.Core.Tools
             else if (mode == ConvertModeKind.BySelectionLayers)
             {
                 _selectionModeLayers.Clear();
-                foreach (var l in incoming.Where(x => !x.IsRulerMember && x.TargetModel == _host.ActiveModel).Select(x => x.LayerName))
+                foreach (var l in incoming.Where(x => !x.IsRulerMember).Select(x => x.LayerName))
                     if (!string.IsNullOrEmpty(l)) _selectionModeLayers.Add(l);
                 var effSet = new HashSet<string>(EffectiveTargetModels(allModels), StringComparer.Ordinal);
-                foreach (var c in incoming.Where(x => effSet.Contains(x.TargetModel) && !x.IsRulerMember && _selectionModeLayers.Contains(x.LayerName)))
+                var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+                IEnumerable<LineCandidate> sourceLines = incoming;
+                if (_selectionModeLayers.Count > 0 && LayerLinesCollector != null)
                 {
+                    var expanded = LayerLinesCollector(allModels, _selectionModeLayers) ?? Enumerable.Empty<LineCandidate>();
+                    sourceLines = incoming.Concat(expanded.Where(x => x != null && !x.GeometryCorrupt && !x.LayerOff && !x.LayerFrozen && !x.RefHiddenOrDetached && !x.ClippedOut));
+                }
+                foreach (var c in sourceLines.Where(x => effSet.Contains(x.TargetModel) && !x.IsRulerMember && _selectionModeLayers.Contains(x.LayerName)))
+                {
+                    if (!seenKeys.Add(c.CandidateKey)) continue;
                     EvaluateCandidate(c);
                     _candidates.Add(c);
                 }
@@ -257,7 +288,7 @@ namespace ElevationScale.Core.Tools
                 return "V-23";
             }
 
-            var existing = _candidates.FirstOrDefault(c => c.CandidateKey == hit.CandidateKey);
+            var existing = _candidates.FirstOrDefault(c => c.SameIdentity(hit));
             if (existing != null && existing.IsActiveCandidate)
             {
                 // 再次点击 → 人工排除
@@ -293,6 +324,11 @@ namespace ElevationScale.Core.Tools
             else
             {
                 _candidates.Add(hit);
+                if (Mode == ConvertModeKind.BySelectionLayers && !string.IsNullOrEmpty(hit.LayerName))
+                {
+                    _selectionModeLayers.Add(hit.LayerName);
+                    ExpandSelectionModeLayers(allModels, effModels, new[] { hit.LayerName });
+                }
             }
 
             if (Mode == ConvertModeKind.BySelection && !LockedAxis.HasValue && hit.ValidAxes.Count == 1)
@@ -301,6 +337,26 @@ namespace ElevationScale.Core.Tools
             string addedMsg = Messages.Format("V-24a", new Dictionary<string, object> { ["M"] = ActiveCandidates().Count() });
             _host.Status(addedMsg);
             return "V-24a";
+        }
+
+        void ExpandSelectionModeLayers(IReadOnlyList<ModelDescriptor> allModels, HashSet<string> effModels, IEnumerable<string> layers)
+        {
+            if (LayerLinesCollector == null) return;
+            var layerSet = new HashSet<string>(layers.Where(l => !string.IsNullOrEmpty(l)), StringComparer.OrdinalIgnoreCase);
+            if (layerSet.Count == 0) return;
+            var existingKeys = new HashSet<string>(_candidates.Select(c => c.CandidateKey), StringComparer.Ordinal);
+            foreach (var extra in LayerLinesCollector(allModels, layerSet) ?? Enumerable.Empty<LineCandidate>())
+            {
+                if (extra == null || extra.IsRulerMember || extra.GeometryCorrupt || extra.LayerOff || extra.LayerFrozen || extra.RefHiddenOrDetached || extra.ClippedOut)
+                    continue;
+                if (!effModels.Contains(extra.TargetModel) || !layerSet.Contains(extra.LayerName))
+                    continue;
+                if (!existingKeys.Add(extra.CandidateKey))
+                    continue;
+                EvaluateCandidate(extra);
+                if (MatchesManualExclusion(extra)) extra.ManuallyExcluded = true;
+                _candidates.Add(extra);
+            }
         }
 
         /// <summary>SEL 阶段框选（T2-UI-04-T / TC-T2-03）：多有效轴向时自动进入 AXIS 确认阶段。</summary>
@@ -316,9 +372,12 @@ namespace ElevationScale.Core.Tools
                 EvaluateCandidate(it);
                 if (it.RejectCode == null) validInBox.Add(it); else rejected++;
             }
-            string Summary() => $"框选加入 {ActiveCandidates().Count() - before} 条线元" +
-                (rejected > 0 ? $"，{rejected} 条不符合条件未加入" : "") + $"（共 {ActiveCandidates().Count()} 条）";
-            var byKey = _candidates.GroupBy(c => c.CandidateKey).ToDictionary(g => g.Key, g => g.First());
+            var byKey = new Dictionary<string, LineCandidate>(_candidates.Count, StringComparer.Ordinal);
+            foreach (var c in _candidates)
+            {
+                string key = c.CandidateKey;
+                if (!byKey.ContainsKey(key)) byKey.Add(key, c);
+            }
             if (!LockedAxis.HasValue)
             {
                 var boxAxes = validInBox.SelectMany(x => x.ValidAxes).Distinct().OrderBy(a => a).ToList();
@@ -326,7 +385,10 @@ namespace ElevationScale.Core.Tools
                 else if (boxAxes.Count > 1 && Mode == ConvertModeKind.BySelection)
                 {
                     foreach (var v in validInBox)
-                        if (!byKey.ContainsKey(v.CandidateKey)) { byKey[v.CandidateKey] = v; _candidates.Add(v); }
+                    {
+                        string key = v.CandidateKey;
+                        if (!byKey.ContainsKey(key)) { byKey.Add(key, v); _candidates.Add(v); }
+                    }
                     _host.Status("框选含多个有效轴向，请用方向键选择，Enter 或左键锁定");
                     AxisOptions.Clear();
                     AxisOptions.AddRange(boxAxes);
@@ -338,10 +400,19 @@ namespace ElevationScale.Core.Tools
             foreach (var v in validInBox)
             {
                 if (LockedAxis.HasValue && !v.ValidAxes.Contains(LockedAxis.Value)) { rejected++; continue; }
-                if (byKey.TryGetValue(v.CandidateKey, out var ex)) { ex.ManuallyExcluded = false; ex.ConservativelyExcluded = false; RemoveManualExclusion(ex); }
-                else { byKey[v.CandidateKey] = v; _candidates.Add(v); }
+                string key = v.CandidateKey;
+                if (byKey.TryGetValue(key, out var ex)) { ex.ManuallyExcluded = false; ex.ConservativelyExcluded = false; RemoveManualExclusion(ex); }
+                else { byKey.Add(key, v); _candidates.Add(v); }
             }
-            _host.Status(Summary());
+            if (Mode == ConvertModeKind.BySelectionLayers && validInBox.Count > 0)
+            {
+                var boxLayers = validInBox.Select(x => x.LayerName).Where(l => !string.IsNullOrEmpty(l)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                foreach (var l in boxLayers) _selectionModeLayers.Add(l);
+                ExpandSelectionModeLayers(allModels, effModels, boxLayers);
+            }
+            int after = ActiveCandidates().Count();
+            _host.Status($"框选加入 {after - before} 条线元" +
+                (rejected > 0 ? $"，{rejected} 条不符合条件未加入" : "") + $"（共 {after} 条）");
             return "SEL";
         }
 
@@ -559,10 +630,16 @@ namespace ElevationScale.Core.Tools
             IReadOnlyList<ModelDescriptor> allModels,
             IEnumerable<LineCandidate> latestVisibleSnapshot = null)
         {
+            var effSet = new HashSet<string>(EffectiveTargetModels(allModels), StringComparer.Ordinal);
             var removedReasons = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = _candidates.Count - 1; i >= 0; i--)
             {
                 var c = _candidates[i];
+                if (Mode != ConvertModeKind.BySelection && !effSet.Contains(c.TargetModel))
+                {
+                    _candidates.RemoveAt(i);
+                    continue;
+                }
                 string why = c.GeometryCorrupt ? "几何不可读取"
                            : c.LayerFrozen ? "图层冻结"
                            : c.RefHiddenOrDetached ? "参考附件关闭或分离"
@@ -588,13 +665,13 @@ namespace ElevationScale.Core.Tools
             // VIS-09 / VIS-10：非手动模式在原范围内补收重新开启/解冻的线元，人工排除优先
             if (Mode != ConvertModeKind.BySelection && latestVisibleSnapshot != null)
             {
-                var effSet = new HashSet<string>(EffectiveTargetModels(allModels), StringComparer.Ordinal);
+                var seen = new HashSet<string>(_candidates.Select(c => c.CandidateKey), StringComparer.Ordinal);
                 foreach (var snap in latestVisibleSnapshot)
                 {
                     if (snap == null || snap.IsRulerMember || !effSet.Contains(snap.TargetModel)) continue;
                     if (Mode == ConvertModeKind.ByLayer && !string.Equals(snap.LayerName, EffectiveLayer, StringComparison.OrdinalIgnoreCase)) continue;
                     if (Mode == ConvertModeKind.BySelectionLayers && !_selectionModeLayers.Contains(snap.LayerName)) continue;
-                    if (_candidates.Any(x => x.CandidateKey == snap.CandidateKey)) continue;
+                    if (!seen.Add(snap.CandidateKey)) continue;
                     EvaluateCandidate(snap);
                     if (MatchesManualExclusion(snap)) snap.ManuallyExcluded = true;
                     _candidates.Add(snap);
@@ -625,7 +702,7 @@ namespace ElevationScale.Core.Tools
                 var matchedSegs = new HashSet<LineCandidate>();
                 foreach (var rec in excl)
                 {
-                    var matches = newClippedSegments.Where(s => SameSegmentEndpoints(rec.EndA, rec.EndB, s.StartPt, s.EndPt, tolMeters)).ToList();
+                    var matches = newClippedSegments.Where(s => SameExcludedGeometry(rec, s, tolMeters)).ToList();
                     if (matches.Count != 1 || !matchedSegs.Add(matches[0]))
                     {
                         ambiguous = true;
@@ -661,11 +738,13 @@ namespace ElevationScale.Core.Tools
         /// <summary>F-07 确定性排序（1e-6 网格量化消除非传递浮点误差，TECH-04）。</summary>
         public static List<LineCandidate> SortByF07(IEnumerable<LineCandidate> list)
         {
-            static long Q(double v) => (long)Math.Round(v * 1e6);
+            static long Q(double v) => double.IsPositiveInfinity(v) ? long.MaxValue : (long)Math.Round(v * 1e6);
             return list
-                .OrderBy(c => Q(c.RangeLow[0]))
-                .ThenBy(c => Q(c.RangeLow[1]))
-                .ThenBy(c => Q(c.RangeLow[2]))
+                .OrderBy(c =>
+                {
+                    var low = c.RangeLow;
+                    return (Q(low[0]), Q(low[1]), Q(low[2]));
+                })
                 .ThenBy(c => c.IsReference ? 1 : 0)
                 .ThenBy(c => c.AttachmentPathKey ?? "", StringComparer.Ordinal)
                 .ThenBy(c => c.SourceElementId)
@@ -673,18 +752,28 @@ namespace ElevationScale.Core.Tools
                 .ToList();
         }
 
-        /// <summary>F-04：获取指定目标 Model 当前整组基准坐标（含无效未排除及关闭图层保留线元，不含人工排除与保守排除段）。</summary>
+        /// <summary>
+        /// F-04：获取指定目标 Model 当前整组基准坐标（含无效未排除及关闭图层保留线元，不含人工排除与保守排除段）。
+        /// 没有直线几何的候选（不支持的图元类型）提供不了端点坐标，不参与计算。
+        /// </summary>
         public double? ComputeGroupBase(string model)
         {
             if (!LockedAxis.HasValue) return null;
             int ax = (int)LockedAxis.Value;
-            var pool = _candidates.Where(c => c.TargetModel == model && c.IsActiveCandidate).ToList();
-            if (pool.Count == 0) return null;
             bool useMax = BaseMode == BaseMode.MaxGroup || BaseMode == BaseMode.MaxPerLine;
-            return LineToRuler.GroupBase(pool.Select(c => (c.StartPt[ax], c.EndPt[ax])), useMax);
+            double? result = null;
+            foreach (var c in GroupBasePool(model))
+            {
+                double value = LineToRuler.PerLineBase(c.StartPt[ax], c.EndPt[ax], useMax);
+                result = result.HasValue ? LineToRuler.PerLineBase(result.Value, value, useMax) : value;
+            }
+            return result;
         }
 
-        /// <summary>T2-39 / T2-BASE-04：计算 S4 阶段红色基准十字的世界坐标点集（重合端点去重）。</summary>
+        IEnumerable<LineCandidate> GroupBasePool(string model) =>
+            _candidates.Where(c => c.TargetModel == model && c.IsActiveCandidate && c.HasEndpoints);
+
+        /// <summary>T2-39 / T2-BASE-04：计算 S4 阶段基准十字（3 号色）的世界坐标点集（重合端点去重）。</summary>
         public List<double[]> GetBaseCrossMarkerPoints(string model, double dedupTol = 1e-5)
         {
             var pts = new List<double[]>();
@@ -703,17 +792,42 @@ namespace ElevationScale.Core.Tools
             {
                 var gb = ComputeGroupBase(model);
                 if (!gb.HasValue) return pts;
-                var pool = SortByF07(_candidates.Where(c => c.TargetModel == model && c.IsActiveCandidate));
-                var owner = pool.FirstOrDefault(c => Math.Abs((useMax ? Math.Max(c.StartPt[ax], c.EndPt[ax]) : Math.Min(c.StartPt[ax], c.EndPt[ax])) - gb.Value) <= 1e-6);
+                var owners = GroupBasePool(model).Where(c => Math.Abs(PickEnd(c)[ax] - gb.Value) <= 1e-6);
+                var owner = SortByF07(owners).FirstOrDefault();
                 if (owner != null) pts.Add((double[])PickEnd(owner).Clone());
             }
             else
             {
-                foreach (var c in SortByF07(ValidCandidatesInModel(model, LockedAxis.Value)))
+                var sorted = SortByF07(ValidCandidatesInModel(model, LockedAxis.Value));
+                // 仅索引已接受的点。相邻网格仍用原三维距离判定，保留 F-07 首个代表点。
+                var cells = sorted.Count >= 128 && dedupTol > 0 && !double.IsInfinity(dedupTol)
+                    ? new Dictionary<(long, long, long), List<double[]>>() : null;
+                foreach (var c in sorted)
                 {
                     var ep = PickEnd(c);
-                    if (!pts.Any(p => Dist(p, ep, true) <= dedupTol))
-                        pts.Add((double[])ep.Clone());
+                    if (cells == null)
+                    {
+                        if (!pts.Any(p => Dist(p, ep, true) <= dedupTol)) pts.Add((double[])ep.Clone());
+                        continue;
+                    }
+                    long x = Cell(ep[0]), y = Cell(ep[1]), z = Cell(ep[2]);
+                    if (Nearby(ep, x, y, z)) continue;
+                    if (!cells.TryGetValue((x, y, z), out var bucket))
+                        cells.Add((x, y, z), bucket = new List<double[]>(1));
+                    bucket.Add(ep);
+                    pts.Add((double[])ep.Clone());
+                }
+
+                long Cell(double coordinate) => (long)Math.Floor(coordinate / (2 * dedupTol));
+                bool Nearby(double[] point, long x, long y, long z)
+                {
+                    for (int dx = -1; dx <= 1; dx++)
+                    for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (cells.TryGetValue((x + dx, y + dy, z + dz), out var bucket))
+                            foreach (var p in bucket)
+                                if (Dist(p, point, true) <= dedupTol) return true;
+                    return false;
                 }
             }
             return pts;
@@ -727,6 +841,17 @@ namespace ElevationScale.Core.Tools
             if (sorted.Count == 0) return sorted;
             bool isGroup = BaseMode == BaseMode.MinGroup || BaseMode == BaseMode.MaxGroup;
             return isGroup ? new List<LineCandidate> { sorted[0] } : sorted;
+        }
+
+        /// <summary>
+        /// MARK-01 / T2-PREV-06：整组基准模式下不参与图形预览的其余有效线元（F-07 排序，代表线元除外），
+        /// S5 在各自将生成标尺的位置显示逻辑中心线；逐线模式全部线元已有完整预览，返回空。
+        /// </summary>
+        public List<LineCandidate> GetGroupFollowerCandidates(string model)
+        {
+            bool isGroup = BaseMode == BaseMode.MinGroup || BaseMode == BaseMode.MaxGroup;
+            if (!LockedAxis.HasValue || !isGroup) return new List<LineCandidate>();
+            return SortByF07(ValidCandidatesInModel(model, LockedAxis.Value)).Skip(1).ToList();
         }
 
         /// <summary>T2-EXEC-01～09：执行全部生效目标 Model 转换并按源身份依赖矩阵处理原线元。</summary>
@@ -870,9 +995,8 @@ namespace ElevationScale.Core.Tools
                     foreach (var sg in plannedSources)
                     {
                         var sample = sg.First();
-                        if (sample.IsReference || sample.IsCivil || sample.IsClipped) continue; // 参考/Civil/裁剪段按规则保留，不计降级
-
                         var allKnownForSource = allBySource.TryGetValue(sg.Key, out var allSegs) ? allSegs : sg.ToList();
+                        if (allKnownForSource.Any(x => x.IsReference || x.IsCivil || x.IsClipped)) continue; // 任一同源候选带有保护标记，均保留源元素。
                         bool hasExcludedSibling = allKnownForSource.Any(x => x.ManuallyExcluded || x.ConservativelyExcluded || x.IsClipped);
                         bool allDepsSucceeded = sg.All(x => succeededCandKeys.Contains(x.CandidateKey));
 
@@ -895,10 +1019,11 @@ namespace ElevationScale.Core.Tools
                             if (deleteOriginalLocalLine != null) deleteOriginalLocalLine(sample.TargetModel, sample.SourceElementId);
                             else _host.DeleteElements(sample.TargetModel, new[] { sample.SourceElementId });
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
                             degraded++;
                             deleteFailByModel[sample.TargetModel] = (deleteFailByModel.TryGetValue(sample.TargetModel, out var c3) ? c3 : 0) + 1;
+                            rep.Details.Add($"[{sample.TargetModel}] 原线元 {sample.SourceElementId} 保留，删除失败：{ex.Message}");
                         }
                     }
 
@@ -973,8 +1098,9 @@ namespace ElevationScale.Core.Tools
                 AttachmentDisplayName = c.AttachmentDisplayName,
                 SourceElementId = c.SourceElementId,
                 OriginalClipIndex = c.ClipSegmentIndex,
-                EndA = (double[])c.StartPt.Clone(),
-                EndB = (double[])c.EndPt.Clone(),
+                // 没有直线几何的候选（不支持的图元类型）不记录端点，之后只按来源标识匹配。
+                EndA = c.HasEndpoints ? (double[])c.StartPt.Clone() : null,
+                EndB = c.HasEndpoints ? (double[])c.EndPt.Clone() : null,
             });
         }
 
@@ -985,7 +1111,15 @@ namespace ElevationScale.Core.Tools
 
         bool MatchesManualExclusion(LineCandidate c) =>
             _manualExclusions.Any(m => m.TargetModelId == c.TargetModelId && m.AttachmentPathKey == c.AttachmentPathKey && m.SourceElementId == c.SourceElementId
-                && SameSegmentEndpoints(m.EndA, m.EndB, c.StartPt, c.EndPt, 1e-4));
+                && SameExcludedGeometry(m, c, 1e-4));
+
+        /// <summary>人工排除记录与候选是否指同一段：双方都有端点时按端点比较；双方都没有直线几何时来源相同即视为同一对象。</summary>
+        static bool SameExcludedGeometry(ManualExclusionRecord m, LineCandidate c, double tol)
+        {
+            bool recorded = m.EndA != null && m.EndB != null;
+            if (recorded != c.HasEndpoints) return false;
+            return !recorded || SameSegmentEndpoints(m.EndA, m.EndB, c.StartPt, c.EndPt, tol);
+        }
 
         IEnumerable<LineCandidate> ActiveCandidates() => _candidates.Where(c => c.IsActiveCandidate);
 

@@ -1,0 +1,41 @@
+# Reproduce a ruler whose stored E0 is 0, but its current small end is 9 m.
+# Read settings and cursor HUD; edit TextBox and dispatch its Enter handler.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1000
+ruler-data
+seedruler 9991 0
+window 9995 9998 10005 10008
+keyin CHOOSE NONE
+keyin ELEVSCALE EDIT np
+wait 800
+dp 10000 10002.5 0
+wait 600
+assert-stage S2
+assert-np 9
+dp 10003 10007 0
+wait 800
+assert-seed 9991 9 1
+dp 10000 10002.5 0
+wait 600
+assert-np 9
+number 竖向放大倍数 2
+wait 500
+assert-np 9
+dp 10003 10007 0
+wait 1000
+assert-seed 10000 9 2
+dp 10000 10002.5 0
+wait 600
+assert-np 9
+number 基准高程(m) 12.5
+wait 500
+assert-np 12.5
+dp 10003 10007 0
+wait 1000
+assert-seed 10000 12.5 2
+reset
+wait 300
+reset
+wait 300
+assert-exited
+rulers

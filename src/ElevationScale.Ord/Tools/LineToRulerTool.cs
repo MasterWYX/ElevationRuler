@@ -23,12 +23,111 @@ namespace ElevationScale.Ord.Tools
 
         Tool2Controller _ctrl;
         TextBox _e0Box;
+        PreviewBox _defPreview;
+        List<LineCandidate> _initialPreselection = new List<LineCandidate>();
+        List<LineCandidate> _seedForSelectionLayers;
+        IReadOnlyList<ModelDescriptor> _hoverModels;
+        int _hoverModelsVer = -1;
+        string _hoverActiveModel;
         readonly PreviewLayer _lines = new PreviewLayer(), _crosses = new PreviewLayer(), _rulers = new PreviewLayer();
+        readonly ScopeCenterlines _followers = new ScopeCenterlines();
         int _revision;   // 候选、参数或阶段变化后递增，使各预览层重建
+
+        protected override bool IsManualLocateStage => _ctrl != null && (_ctrl.Stage == "SEL" || _ctrl.Stage == "S4");
+
+        static string FormatLineRejectReason(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return "不支持的线元";
+            if (!Messages.All.ContainsKey(code)) return code;
+            string full = Messages.Format(code);
+            int slash = full.IndexOf(" / ", StringComparison.Ordinal);
+            return slash > 0 ? full.Substring(0, slash) : full;
+        }
+
+        protected override bool ValidateManualLocate(Element el, DgnModelRef rootModelRef, out string reason)
+        {
+            reason = null;
+            if (_ctrl == null) return true;
+            if (_ctrl.Stage == "S4")
+                return ValidateElevationTextElement(el, out reason);
+            if (_ctrl.Stage != "SEL")
+                return true;
+
+            if (_hoverModels == null || _hoverModelsVer != OrdHost.ContentVersion || _hoverActiveModel != Host.ActiveModel)
+            {
+                _hoverModels = Host.EnumerateModelDescriptors();
+                _hoverModelsVer = OrdHost.ContentVersion;
+                _hoverActiveModel = Host.ActiveModel;
+            }
+
+            var cand = DgnLineCollector.FromPickedElement(el, rootModelRef, _hoverModels, checkCivil: false);
+            if (cand == null)
+            {
+                reason = FormatLineRejectReason("V-21-1");
+                return false;
+            }
+
+            var effModels = new HashSet<string>(_ctrl.EffectiveTargetModels(_hoverModels), StringComparer.Ordinal);
+            if (!effModels.Contains(cand.TargetModel))
+            {
+                reason = Messages.Format("V-23");
+                return false;
+            }
+
+            var existing = _ctrl.Candidates.FirstOrDefault(c => c.SameIdentity(cand));
+            if (existing != null && existing.IsActiveCandidate)
+                return true;
+
+            _ctrl.EvaluateCandidate(cand);
+            if (cand.RejectCode != null)
+            {
+                reason = FormatLineRejectReason(cand.RejectCode);
+                return false;
+            }
+
+            if (_ctrl.LockedAxis.HasValue && !cand.ValidAxes.Contains(_ctrl.LockedAxis.Value))
+            {
+                reason = Messages.Format("V-20", new Dictionary<string, object> { ["轴"] = _ctrl.LockedAxis.Value });
+                return false;
+            }
+
+            return true;
+        }
+
+        protected override IReadOnlyList<CivilHudRow> BuildCivilHudRows(DPoint3d? cursorUor)
+        {
+            if (_ctrl == null || (_ctrl.Stage != "S4" && _ctrl.Stage != "S5"))
+                return null;
+            return new[]
+            {
+                new CivilHudRow
+                {
+                    Label = "基准高程",
+                    CurrentValue = _ctrl.BaseElevation,
+                    CommitValue = v =>
+                    {
+                        _ctrl.BaseElevation = v;
+                        ActiveSettingsPanel?.SetSilentText(_e0Box, v.ToString("0.000", CultureInfo.InvariantCulture));
+                        _ctrl.OnResultParameterChanged();
+                        Remember();
+                        RefreshPromptAndAxisMenu();
+                        Host.Status($"基准高程已设为 {v.ToString("0.###", CultureInfo.InvariantCulture)}m");
+                        return true;
+                    },
+                },
+            };
+        }
 
         protected override void OnToolStart()
         {
-            _ctrl = new Tool2Controller(Host, Service);
+            var models = Host.EnumerateModelDescriptors();
+            _initialPreselection = DgnLineCollector.FromPreselection(models);
+
+            _ctrl = new Tool2Controller(Host, Service)
+            {
+                LayerLinesCollector = (allModels, layers) =>
+                    DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(allModels), allModels, new HashSet<string>(layers, StringComparer.OrdinalIgnoreCase)),
+            };
             string dgn = Host.DgnKey;
             var lib = LibraryProvider.Current;
 
@@ -42,7 +141,7 @@ namespace ElevationScale.Ord.Tools
             _ctrl.KeepOriginal = SessionMemory.Instance.Get(dgn, "t2", "keep", FirstUseDefaults.Tool2KeepOriginal);
             _ctrl.SelectedLayer = SessionMemory.Instance.Get(dgn, "t2", "layer", "");
             SessionSettingsStore.LoadModelSelection(dgn, "t2", _ctrl.ModelSelection);
-            if (mode != _ctrl.Mode) _ctrl.Start(mode, Host.EnumerateModelDescriptors(), null);
+            if (mode != _ctrl.Mode) _ctrl.Start(mode, models, null);
 
             RebuildSettingsUi(restartCollection: true);
         }
@@ -85,13 +184,14 @@ namespace ElevationScale.Ord.Tools
             var defPicker = new DefinitionTreePicker();
             defPicker.LoadDefinitions(lib.Definitions);
             defPicker.SelectedDefinition = _ctrl.Definition;
-            defPicker.SelectedDefinitionChanged += (s, e) =>
+            defPicker.SelectedDefinitionChanged += (s, e) => Guarded(() =>
             {
                 _ctrl.Definition = defPicker.SelectedDefinition;
+                _defPreview?.Show(_ctrl.Definition, _ctrl.VerticalScale);
                 _ctrl.OnResultParameterChanged();
                 Remember();
                 RefreshPromptAndAxisMenu();
-            };
+            });
             panel.AddCustom("高程标尺定义", defPicker);
 
             panel.AddCombo("转换模式", ModeLabels, FormatMode(_ctrl.Mode), v =>
@@ -105,14 +205,14 @@ namespace ElevationScale.Ord.Tools
                 layerPicker = new ListPicker { AllowEmpty = true, EmptyText = $"激活图层（{_ctrl.ActiveLayer}）" };
                 layerPicker.Items.AddRange(layers);
                 layerPicker.SelectedItem = _ctrl.SelectedLayer;
-                layerPicker.SelectedIndexChanged += (s, e) =>
+                layerPicker.SelectedIndexChanged += (s, e) => Guarded(() =>
                 {
                     _ctrl.SelectedLayer = layerPicker.SelectedItem;
                     Remember();
                     var current = Host.EnumerateModelDescriptors();
                     _ctrl.Start(_ctrl.Mode, current, CollectInitialLines(current));
                     RefreshPromptAndAxisMenu();
-                };
+                });
                 panel.AddCustom("图层", layerPicker);
             }
 
@@ -123,9 +223,9 @@ namespace ElevationScale.Ord.Tools
                     () =>
                     {
                         var curModels = Host.EnumerateModelDescriptors();
-                        using (var dlg = new ModelSelectDialog(curModels, _ctrl.ModelSelection, Host.Status))
+                        using (var dlg = new ModelSelectDialog(curModels, _ctrl.ModelSelection, Host.Status, panel))
                         {
-                            dlg.SelectionChanged += (a, b) =>
+                            dlg.SelectionChanged += (a, b) => Guarded(() =>
                             {
                                 Remember();
                                 if (layerPicker != null)
@@ -137,8 +237,9 @@ namespace ElevationScale.Ord.Tools
                                 int n = _ctrl.EffectiveTargetModels(curModels).Count(m => _ctrl.ValidCandidatesInModel(m, _ctrl.LockedAxis).Any());
                                 int cnt = _ctrl.EffectiveTargetModels(curModels).Sum(m => _ctrl.ValidCandidatesInModel(m, _ctrl.LockedAxis).Count());
                                 Host.Status(Messages.Format("V-37", new Dictionary<string, object> { ["N"] = n, ["M"] = cnt }));
-                            };
-                            dlg.ShowDialog();
+                                RefreshPromptAndAxisMenu();
+                            });
+                            dlg.ShowBeside(panel);
                         }
                     });
             }
@@ -156,6 +257,7 @@ namespace ElevationScale.Ord.Tools
             panel.AddNumber("竖向放大倍数", () => _ctrl.VerticalScale, v =>
             {
                 _ctrl.VerticalScale = v;
+                _defPreview?.Show(_ctrl.Definition, _ctrl.VerticalScale);
                 _ctrl.OnResultParameterChanged();
                 Remember();
                 RefreshPromptAndAxisMenu();
@@ -171,6 +273,14 @@ namespace ElevationScale.Ord.Tools
 
             panel.AddCheck("保留原始图元", _ctrl.KeepOriginal, b => { _ctrl.KeepOriginal = b; Remember(); });
 
+            _defPreview = new PreviewBox
+            {
+                Height = 140,
+                AccessibleName = "高程标尺预览",
+            };
+            _defPreview.Show(_ctrl.Definition, _ctrl.VerticalScale);
+            panel.AddPreview(_defPreview);
+
             OpenSettingsPanel("线转高程标尺", panel);
             RefreshPromptAndAxisMenu();
         }
@@ -178,11 +288,21 @@ namespace ElevationScale.Ord.Tools
         List<LineCandidate> CollectInitialLines(IReadOnlyList<ModelDescriptor> models)
         {
             if (_ctrl.Mode == ConvertModeKind.BySelection)
-                return DgnLineCollector.FromPreselection(models);
+            {
+                var cur = DgnLineCollector.FromPreselection(models);
+                return cur.Count > 0 ? cur : _initialPreselection;
+            }
             if (_ctrl.Mode == ConvertModeKind.BySelectionLayers)
             {
-                var pre = DgnLineCollector.FromPreselection(models);
-                var layers = new HashSet<string>(pre.Select(p => p.LayerName), StringComparer.OrdinalIgnoreCase);
+                var pre = _seedForSelectionLayers;
+                _seedForSelectionLayers = null;
+                if (pre == null || pre.Count == 0)
+                {
+                    var livePre = DgnLineCollector.FromPreselection(models);
+                    pre = livePre.Count > 0 ? livePre : _initialPreselection;
+                }
+                var layers = new HashSet<string>(pre.Where(p => !p.IsRulerMember && !string.IsNullOrEmpty(p.LayerName)).Select(p => p.LayerName), StringComparer.OrdinalIgnoreCase);
+                if (layers.Count == 0) return new List<LineCandidate>();
                 return pre.Concat(DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, layers)).ToList();
             }
             if (!string.IsNullOrEmpty(_ctrl.EffectiveLayer))
@@ -194,6 +314,8 @@ namespace ElevationScale.Ord.Tools
         {
             if (_ctrl.Mode == ConvertModeKind.ByLayer && !string.IsNullOrEmpty(_ctrl.EffectiveLayer))
                 return DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, new HashSet<string>(new[] { _ctrl.EffectiveLayer }, StringComparer.OrdinalIgnoreCase));
+            if (_ctrl.Mode == ConvertModeKind.BySelectionLayers && _ctrl.SelectionModeLayers.Count > 0)
+                return DgnLineCollector.CollectInModels(_ctrl.EffectiveTargetModels(models), models, new HashSet<string>(_ctrl.SelectionModeLayers, StringComparer.OrdinalIgnoreCase));
             return null;
         }
 
@@ -225,6 +347,11 @@ namespace ElevationScale.Ord.Tools
         {
             var next = ParseMode(label);
             if (next == _ctrl.Mode) return;
+            if (next == ConvertModeKind.BySelectionLayers)
+            {
+                var activeSeed = _ctrl.Candidates.Where(c => c.IsActiveCandidate && !c.IsRulerMember).ToList();
+                _seedForSelectionLayers = activeSeed.Count > 0 ? activeSeed : _initialPreselection;
+            }
             _ctrl.Start(next, Host.EnumerateModelDescriptors(), null);
             Remember();
             RebuildSettingsUi(restartCollection: true);
@@ -267,7 +394,7 @@ namespace ElevationScale.Ord.Tools
                     if (v.HasValue)
                     {
                         _ctrl.BaseElevation = v.Value;
-                        if (_e0Box != null) _e0Box.Text = v.Value.ToString("0.000", CultureInfo.InvariantCulture);
+                        ActiveSettingsPanel?.SetSilentText(_e0Box, v.Value.ToString("0.000", CultureInfo.InvariantCulture));
                         Remember();
                         Host.Status(Messages.Format("V-14", new Dictionary<string, object> { ["值"] = v.Value.ToString("0.###", CultureInfo.InvariantCulture) }));
                     }
@@ -280,12 +407,28 @@ namespace ElevationScale.Ord.Tools
             }
             else if (_ctrl.Stage == "S5")
             {
-                _ctrl.Execute(models);
+                _ctrl.Execute(models, DeleteOriginalLocalLine);
                 if (_ctrl.Stage == "EXIT") { ExitTool(); return true; }
             }
 
             RefreshPromptAndAxisMenu();
             return true;
+        }
+
+        void DeleteOriginalLocalLine(string model, long elementId)
+        {
+            var dm = OrdHost.ResolveModel(model) ?? throw new Core.Host.HostException("源 Model 已不存在：" + model);
+            var source = dm.FindElementById(ElementIdUtil.FromLong(elementId));
+            if (source == null || source.IsDeleted)
+                throw new Core.Host.HostException("源线元已不存在：" + elementId);
+            // 删除边界重新读取实际规则，不能只依赖选择时的 Civil 快照。
+            if (OrthoGeometry.IsCivilElement(source))
+            {
+                Host.Message($"[{model}] 保留带土木规则或规则状态无法确认的源线元 {elementId}");
+                return;
+            }
+            if (source.IsEffectivelyLocked(true, true) || source.DeleteFromModel() != StatusInt.Success)
+                throw new Core.Host.HostException("原线元已锁定或无法删除：" + elementId);
         }
 
         protected override bool OnReset(DgnButtonEvent ev)
@@ -339,7 +482,7 @@ namespace ElevationScale.Ord.Tools
 
             if (_ctrl.Stage == "S4")
             {
-                var first = _ctrl.Candidates.FirstOrDefault(c => c.TargetModel == active);
+                var first = _ctrl.Candidates.FirstOrDefault(c => c.TargetModel == active && c.HasEndpoints);
                 if (first != null)
                     _crosses.Draw(rev + "|" + Preview.ScaleKey(first.StartPt), () => Preview.CrossMarkers(_ctrl.GetBaseCrossMarkerPoints(active)));
             }
@@ -347,14 +490,19 @@ namespace ElevationScale.Ord.Tools
             {
                 try
                 {
-                    if (_previewRevision != _revision) { _preview = BuildPreviewInstances(active); _previewRevision = _revision; }
+                    if (_previewRevision != _revision) { _preview = BuildPreviewInstances(active, _ctrl.GetPreviewCandidates(active)); _previewRevision = _revision; }
                     if (_preview.Count > 0)
                         _rulers.Draw(rev + "|" + Preview.DetailKey(_preview[0]), () =>
                         {
-                            var els = Preview.RulerElements(_preview, out bool simplified);
-                            if (simplified) CursorHud.Notify(Preview.SimplifiedNotice);
-                            return els;
+                            return Preview.RulerElements(_preview, out _);
                         });
+                    // MARK-01：整组基准只完整预览代表线元，其余有效线元在将生成标尺的位置画逻辑中心线
+                    _followers.Draw(rev, () =>
+                    {
+                        var followers = _ctrl.GetGroupFollowerCandidates(active);
+                        int omitted = Math.Max(0, followers.Count - RulerMarks.Limit);
+                        return (BuildPreviewInstances(active, followers.Take(RulerMarks.Limit)), omitted);
+                    });
                 }
                 catch (Exception)
                 {
@@ -370,14 +518,14 @@ namespace ElevationScale.Ord.Tools
         List<RulerInstance> _preview = new List<RulerInstance>();
         int _previewRevision = -1;
 
-        List<RulerInstance> BuildPreviewInstances(string active)
+        List<RulerInstance> BuildPreviewInstances(string active, IEnumerable<LineCandidate> candidates)
         {
             bool isGroup = _ctrl.BaseMode == BaseMode.MinGroup || _ctrl.BaseMode == BaseMode.MaxGroup;
             bool useMax = _ctrl.BaseMode == BaseMode.MaxGroup || _ctrl.BaseMode == BaseMode.MaxPerLine;
             double? gb = isGroup ? _ctrl.ComputeGroupBase(active) : null;
             var axis = _ctrl.LockedAxis.Value;
             int ax = (int)axis;
-            return _ctrl.GetPreviewCandidates(active).Select(c =>
+            return candidates.Select(c =>
             {
                 var (s, e) = LineToRuler.Centerline(c.StartPt, c.EndPt, axis);
                 double c0 = isGroup && gb.HasValue ? gb.Value : LineToRuler.PerLineBase(c.StartPt[ax], c.EndPt[ax], useMax);
@@ -401,6 +549,7 @@ namespace ElevationScale.Ord.Tools
                 }, _ctrl.AxisOptionIndex);
             }
             else CancelOptions();
+            SyncInteractionUi();
         }
         static ConvertModeKind ParseMode(string s) => s == ModeLabels[1] ? ConvertModeKind.ByLayer : s == ModeLabels[2] ? ConvertModeKind.BySelectionLayers : ConvertModeKind.BySelection;
         static string FormatMode(ConvertModeKind m) => m == ConvertModeKind.ByLayer ? ModeLabels[1] : m == ConvertModeKind.BySelectionLayers ? ModeLabels[2] : ModeLabels[0];
@@ -427,7 +576,7 @@ namespace ElevationScale.Ord.Tools
                 foreach (Element el in dm.GetGraphicElements())
                 {
                     if (el == null || el.IsDeleted || el.IsInvisible) continue;
-                    var lv = levels.GetLevel(el.LevelId);
+                    var lv = Levels.Find(levels, el.LevelId);
                     if (lv == null || !lv.Display || lv.Frozen || !MayAccept(el, tf, box, vp)) continue;
                     yield return (el, mr);
                 }
@@ -457,7 +606,7 @@ namespace ElevationScale.Ord.Tools
     internal static class DgnLineCollector
     {
         public static string ActiveLayerName() =>
-            Session.Instance.GetActiveDgnModel()?.GetLevelCache().GetLevel(Settings.ActiveLevelId)?.Name ?? "";
+            Levels.Find(Session.Instance.GetActiveDgnModel()?.GetLevelCache(), Settings.ActiveLevelId)?.Name ?? "";
 
         public static IEnumerable<string> GetUsedLayersWithRefs(string modelName)
         {
@@ -478,7 +627,7 @@ namespace ElevationScale.Ord.Tools
                 foreach (Element el in dm.GetGraphicElements())
                 {
                     if (el == null || el.IsDeleted) continue;
-                    var lh = cache.GetLevel(el.LevelId);
+                    var lh = Levels.Find(cache, el.LevelId);
                     if (lh != null && !string.IsNullOrEmpty(lh.Name)) names.Add(lh.Name);
                 }
             }
@@ -557,7 +706,7 @@ namespace ElevationScale.Ord.Tools
                 foreach (Element el in dm.GetGraphicElements())
                 {
                     if (el == null || el.IsDeleted || el.IsInvisible) continue;
-                    var lh = cache.GetLevel(el.LevelId);
+                    var lh = Levels.Find(cache, el.LevelId);
                     if (lh == null || !lh.Display || lh.Frozen) continue;
                     if (targetLayers != null && !targetLayers.Contains(lh.Name)) continue;
                     if (filter != null && !filter(el, toRootUor)) continue;
@@ -585,7 +734,7 @@ namespace ElevationScale.Ord.Tools
             catch (Exception) { }
         }
 
-        public static LineCandidate FromPickedElement(Element el, DgnModelRef hitModelRef, IReadOnlyList<ModelDescriptor> allModels, HashSet<long> members = null)
+        public static LineCandidate FromPickedElement(Element el, DgnModelRef hitModelRef, IReadOnlyList<ModelDescriptor> allModels, HashSet<long> members = null, bool checkCivil = true)
         {
             if (el == null) return null;
             var activeModel = Session.Instance.GetActiveDgnModel();
@@ -607,9 +756,9 @@ namespace ElevationScale.Ord.Tools
                 attDisp = att.AttachFileName ?? att.LogicalName ?? "Ref";
             }
 
-            string layerName = el.DgnModel?.GetLevelCache().GetLevel(el.LevelId)?.Name ?? "Default";
+            string layerName = Levels.Find(el.DgnModel?.GetLevelCache(), el.LevelId)?.Name ?? "Default";
             return BuildCandidate(el, targetRoot, targetModelName, targetModelId, tf, attKey, attDisp, layerName,
-                members ?? RulerIndex.LocalMembers(el.DgnModel));
+                members ?? RulerIndex.LocalMembers(el.DgnModel), checkCivil);
         }
 
         static LineCandidate BuildCandidate(
@@ -620,7 +769,7 @@ namespace ElevationScale.Ord.Tools
             DTransform3d toRootUor,
             string attPath,
             string attDisplay,
-            string layerName, HashSet<long> rulerMembers)
+            string layerName, HashSet<long> rulerMembers, bool checkCivil = true)
         {
             bool isRuler = RulerIndex.IsMember(el, rulerMembers);
             string srcFile = el.DgnModel?.GetDgnFile()?.GetFileName() ?? "";
@@ -639,7 +788,13 @@ namespace ElevationScale.Ord.Tools
                 IsRulerMember = isRuler,
             };
             if (isRuler) return c;
-            c.IsCivil = OrthoGeometry.IsCivilElement(el);
+            // 非线性类型仍进入图层候选，但永远不会被转换或删除，无需逐个读取 EC 与锁定状态。
+            if (!OrthoGeometry.IsLinearType(el.ElementType))
+            {
+                c.IsSupportedType = false;
+                return c;
+            }
+            c.IsCivil = checkCivil && OrthoGeometry.IsCivilElement(el);
             c.IsLocked = el.IsEffectivelyLocked(true, true);
 
             try

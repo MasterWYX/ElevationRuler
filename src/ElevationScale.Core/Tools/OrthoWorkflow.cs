@@ -204,9 +204,23 @@ namespace ElevationScale.Core.Tools
             if (!silentReject)
             {
                 _host.Prompt(SelectionPrompt);
+                _host.Status($"已加入 1 个线元（当前共 {_selected.Count} 个）");
                 _host.Message($"Locate 接受 1 个合法线元；当前共 {_selected.Count} 个。");
             }
             return true;
+        }
+
+        /// <summary>S1 手动点选：未选中的合法线元加入选择，已选中的线元移出选择。</summary>
+        public bool ToggleCandidate(OrthoInputItem item)
+        {
+            if (item != null && _selectedIds.Remove(item.Id))
+            {
+                _selected.RemoveAll(x => x.Id == item.Id);
+                _host.Prompt(SelectionPrompt);
+                _host.Status($"已移除 1 个线元（当前共 {_selected.Count} 个）");
+                return false;
+            }
+            return TryAcceptCandidate(item);
         }
 
         public (int Accepted, int Ignored) BoxSelect(IEnumerable<OrthoInputItem> items)
@@ -231,7 +245,7 @@ namespace ElevationScale.Core.Tools
             {
                 if (_selected.Count == 0) { Stage = "EXIT"; return true; }
                 Stage = "S2";
-                _host.Prompt("确认正交转换 [左键]／返回选择 [右键]");
+                _host.Prompt("左键确认，右键返回");
                 _host.Status($"正在预览 {_selected.Count} 个结果；调整参数后确认。");
                 CheckCoincidentWarning();
                 return false;
@@ -246,11 +260,9 @@ namespace ElevationScale.Core.Tools
             return false;
         }
 
-        public string CurrentCursorPrompt() => Stage == "S2" ? "确认正交转换 [左键]／返回选择 [右键]" : SelectionPrompt;
+        public string CurrentCursorPrompt() => Stage == "S2" ? "左键确认，右键返回" : SelectionPrompt;
 
-        public string SelectionPrompt => _selected.Count > 0
-            ? $"选择线元 [左键]／完成 [右键]　已选 {_selected.Count} 个"
-            : "选择线元 [左键]／退出 [右键]";
+        public string SelectionPrompt => "左键添加或移除线元，右键选择完成";
 
         public void OnUndoRedoDetectedInPreview()
         {
@@ -321,7 +333,6 @@ namespace ElevationScale.Core.Tools
                     }
                     if (same)
                     {
-                        _host.Prompt("结果将与源几何重合");
                         _host.Status("预览中存在与源几何完全重合的结果，仍可确认执行。");
                         return;
                     }
@@ -401,9 +412,13 @@ namespace ElevationScale.Core.Tools
                         continue;
                     }
 
-                    // 结构保持校验（ComplexChain 子段数、LineString 顶点数严格一致）
+                    // 结构保持校验（ComplexChain 子段数、LineString 顶点数严格一致；切换方向时子段顺序反转）
                     if (conv.SubElements.Count != fresh.SubElements.Count ||
-                        Enumerable.Range(0, conv.SubElements.Count).Any(i => conv.SubElements[i].Count != fresh.SubElements[i].Count))
+                        Enumerable.Range(0, conv.SubElements.Count).Any(i =>
+                        {
+                            int srcIdx = SwitchDirection ? fresh.SubElements.Count - 1 - i : i;
+                            return conv.SubElements[i].Count != fresh.SubElements[srcIdx].Count;
+                        }))
                     {
                         summary.Failed++;
                         failedItems.Add(fresh);

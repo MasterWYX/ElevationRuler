@@ -119,6 +119,48 @@ public class Tool1ManagerTests
     }
 
     [Fact]
+    public void TC_EL_07_ExportedSubsetOpensAsLibrary_MissingCategoriesAreEmpty()
+    {
+        var (lib, _) = MakeLib(
+            new RulerDefinition { DefinitionId = "a0000000-0000-0000-0000-000000000001", StyleNo = 1, Name = "1m" },
+            new RulerDefinition { DefinitionId = "a0000000-0000-0000-0000-000000000002", StyleNo = 3, Name = "2m", ElevationStep = 2.0 });
+
+        // 按分类导出、按单个定义导出的文件都只含一个分类，仍是合法定义库
+        foreach (var exported in new[] { lib.Export(style: 1), lib.Export("a0000000-0000-0000-0000-000000000002") })
+        {
+            Assert.Single(XDocument.Parse(exported).Root.Elements("Category"));
+            var fs = new MemFs { Text = exported };
+            var opened = DefinitionLibrary.Open("C:\\cfg\\subset.xml", fs);
+            Assert.Equal(LibraryState.Writable, opened.State);
+            Assert.Null(opened.StateMessageId);
+            Assert.Single(opened.Definitions);
+            Assert.Equal(exported, fs.Text);   // 打开不改写文件
+
+            // 保存时补齐为五个固定分类，定义不变
+            Assert.Null(opened.Save());
+            Assert.Equal(DefinitionLibrary.CategoryNames,
+                XDocument.Parse(fs.Text).Root.Elements("Category").Select(c => (string)c.Attribute("name")).ToList());
+            Assert.Equal(opened.Definitions.Single().DefinitionId,
+                DefinitionLibrary.Open("C:\\cfg\\subset.xml", fs).Definitions.Single().DefinitionId);
+        }
+
+        // 分类重复、出现固定分类以外的分类、分类无名称、根节点不符：仍判为损坏
+        string Cat(string name) => $"<Category name=\"{name}\" />";
+        foreach (var bad in new[]
+        {
+            $"<ElevationScaleLibrary version=\"1\">{Cat("样式01")}{Cat("样式01")}</ElevationScaleLibrary>",
+            $"<ElevationScaleLibrary version=\"1\">{Cat("样式01")}{Cat("样式06")}</ElevationScaleLibrary>",
+            "<ElevationScaleLibrary version=\"1\"><Category /></ElevationScaleLibrary>",
+            $"<Other>{Cat("样式01")}</Other>",
+        })
+        {
+            var corrupt = DefinitionLibrary.Open("C:\\cfg\\bad.xml", new MemFs { Text = bad });
+            Assert.Equal(LibraryState.Corrupt, corrupt.State);
+            Assert.Equal("V-64", corrupt.StateMessageId);
+        }
+    }
+
+    [Fact]
     public void TC_IE_02_04_06_ImportDeduplicatesRenamesPreservesSecondaryAndDeterministicGuids()
     {
         var (lib1, _) = MakeLib(new RulerDefinition { DefinitionId = "10000000-0000-0000-0000-000000000001", StyleNo = 1, Name = "1m", ElevationStep = 1.0 });

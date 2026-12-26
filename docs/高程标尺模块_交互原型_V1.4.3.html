@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高程标尺模块 交互原型 V1.4.3</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:12px "Segoe UI","Microsoft YaHei",sans-serif;color:#1f1f1f;background:#d6dbe1;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+button,input,select{font:inherit}
+.titlebar{height:30px;background:#2b3a4a;color:#e9eef3;display:flex;align-items:center;padding:0 10px;gap:10px;flex:none}
+.titlebar b{font-size:13px}
+.titlebar span{opacity:.75}
+.titlebar button{margin-left:auto;background:#3d5166;color:#fff;border:1px solid #5b7189;padding:2px 10px;cursor:pointer}
+.ribbon{flex:none;background:#eef1f4;border-bottom:1px solid #b9c0c8;display:flex;gap:4px;padding:5px 8px;flex-wrap:wrap}
+.ribbon button{border:1px solid #b9c0c8;background:#fff;padding:4px 9px;cursor:pointer;text-align:left;line-height:1.25}
+.ribbon button small{display:block;color:#6a7480;font-size:10px}
+.ribbon button.on{background:#0a64c8;color:#fff;border-color:#0a64c8}
+.ribbon button.on small{color:#d6e6fb}
+.ribbon button:disabled{opacity:.45;cursor:default}
+.work{flex:1;display:flex;min-height:0}
+.viewwrap{flex:1;position:relative;background:#11161c;overflow:hidden;min-width:0}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.side{width:300px;flex:none;background:#f6f7f9;border-left:1px solid #b9c0c8;display:flex;flex-direction:column;min-height:0}
+.side h4{margin:0;padding:6px 8px;background:#e3e7ec;border-bottom:1px solid #c9cfd6;font-size:12px}
+#msgs{flex:1;overflow:auto;padding:4px 8px;font-size:11px;line-height:1.5;user-select:text}
+#msgs div{border-bottom:1px dotted #d0d5db;padding:2px 0}
+#guide{max-height:46%;overflow:auto;padding:6px 8px;font-size:11px;line-height:1.55;border-bottom:1px solid #c9cfd6}
+#guide kbd{background:#fff;border:1px solid #b9c0c8;border-radius:2px;padding:0 3px;font:10px Consolas,monospace}
+.statusbar{flex:none;height:24px;background:#eef1f4;border-top:1px solid #b9c0c8;display:flex;align-items:center;padding:0 8px;gap:16px}
+#st-stage{color:#0a64c8;min-width:150px}
+#st-msg{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win{position:absolute;background:#f3f4f6;border:1px solid #6f7a86;box-shadow:0 4px 14px rgba(0,0,0,.35);z-index:20}
+.win>.cap{background:#3d5166;color:#fff;padding:4px 8px;display:flex;align-items:center;cursor:move}
+.win>.cap i{margin-left:auto;font-style:normal;cursor:pointer;padding:0 4px}
+.win>.body{padding:6px 8px}
+#ts{left:12px;top:12px;width:268px}
+.row{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:6px;margin:3px 0;min-height:22px}
+.row>label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row input[type=text],.row select,.dd{width:100%;height:21px;border:1px solid #9aa4af;background:#fff;padding:0 4px}
+.row input:disabled,.row select:disabled,.dd.dis{background:#e6e8eb;color:#8b939c}
+.row .lockwrap{display:flex;align-items:center;gap:4px}
+.row.pv{display:block}
+.pvbox{border:1px solid #9aa4af;background:#fff;height:96px;width:100%;display:block;cursor:grab}
+.gear{width:20px;height:20px;border:0;background:none;cursor:pointer;padding:0;color:#0a64c8;display:inline-flex;align-items:center}
+.gear svg{width:17px;height:17px}
+.dd{display:flex;align-items:center;cursor:pointer;overflow:hidden;white-space:nowrap}
+.dd:after{content:"▾";margin-left:auto;color:#667}
+.pop{position:fixed;z-index:90;background:#fff;border:1px solid #6f7a86;box-shadow:0 4px 12px rgba(0,0,0,.3);min-width:220px}
+.pop input{width:100%;border:0;border-bottom:1px solid #c9cfd6;height:22px;padding:0 6px;outline:none}
+.pop .list{max-height:230px;overflow:auto;padding:2px 0}
+.pop .it{padding:2px 6px;white-space:nowrap;cursor:pointer}
+.pop .it.grp{color:#333;font-weight:600}
+.pop .it.cur{background:#0a64c8;color:#fff}
+.pop .none{padding:6px;color:#8b939c}
+#hud{position:absolute;z-index:40;pointer-events:none;display:none;color:#000}
+#hud .tip{background:#fbfbe6;border:1px solid #8c8c6a;padding:2px 6px;margin-bottom:3px;white-space:nowrap;width:max-content}
+#hud table{border-collapse:collapse;background:#ebedf0;border:1px solid #7d8791}
+#hud td{border:1px solid #c3c8ce;padding:1px 5px;height:20px;white-space:nowrap}
+#hud td.lk{width:20px;text-align:center;padding:0}
+#hud td.v{min-width:76px;text-align:right;background:#fff;font-family:Consolas,monospace}
+#hud tr.act td.v{background:#0a64c8;color:#fff}
+#hud td.sw{width:26px;text-align:center;color:#444}
+#hud .opts{background:#ebedf0;border:1px solid #7d8791;width:max-content}
+#hud .opts div{padding:1px 14px}
+#hud .opts div.cur{background:#0a64c8;color:#fff}
+#hud .ban{color:#b00020;background:#fff;border:1px solid #b00020;padding:1px 6px;width:max-content;margin-bottom:3px}
+.mask{position:fixed;inset:0;background:rgba(20,26,34,.35);z-index:60;display:flex;align-items:center;justify-content:center}
+.dlg{background:#f3f4f6;border:1px solid #6f7a86;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.dlg>.cap{background:#3d5166;color:#fff;padding:5px 8px;display:flex}
+.dlg>.cap i{margin-left:auto;font-style:normal;cursor:pointer;padding:0 4px}
+.dlg .foot{display:flex;justify-content:flex-end;gap:6px;padding:8px}
+.btn{min-width:72px;height:23px;border:1px solid #8b96a2;background:#fff;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.pri{background:#0a64c8;color:#fff;border-color:#0a64c8}
+table.grid{border-collapse:collapse;width:100%;background:#fff}
+table.grid th,table.grid td{border:1px solid #c3c8ce;padding:2px 6px;text-align:left}
+table.grid th{background:#e3e7ec}
+#mgr{width:434px}
+#mgr .main{display:flex;gap:6px;padding:6px 6px 0}
+#mgr .left{width:166px;flex:none;display:flex;flex-direction:column;gap:4px}
+#mgr .blk{border:1px solid #7d8791;background:#fff;width:166px}
+#mgr .srch{height:24px;display:flex;align-items:center}
+#mgr .srch input{border:0;outline:none;width:100%;height:100%;padding:0 5px}
+#mgr .tree{flex:1;overflow:auto;min-height:60px;padding:2px 0}
+#mgr .tree .n{padding:1px 4px;white-space:nowrap;cursor:pointer}
+#mgr .tree .n.sel{background:#0a64c8;color:#fff}
+#mgr .tree .n.dis{color:#9aa1a9;cursor:default}
+#mgr .pvw{height:195px}
+#mgr .pvw canvas{width:100%;height:100%;display:block;cursor:grab}
+#mgr .right{flex:1;border:1px solid #7d8791;background:#f9fafb;padding:5px 6px}
+#mgr .prow{display:grid;grid-template-columns:120px 98px;justify-content:space-between;align-items:center;height:25px}
+#mgr .prow input,#mgr .prow select,#mgr .prow .dd{width:98px;height:21px;border:1px solid #9aa4af;background:#fff;padding:0 4px}
+#mgr .prow input:disabled,#mgr .prow select:disabled{background:#e6e8eb;color:#8b939c}
+#mgr .bar{display:flex;align-items:center;padding:6px;gap:6px}
+#mgr .bar .imp{width:66px;min-width:0}
+#mgr .bar .gear{width:22px;justify-content:center}
+#mgr .bar .act{margin-left:auto}
+#mgr .note{color:#b22222;padding:0 8px 6px}
+.ctx{position:fixed;z-index:95;background:#fff;border:1px solid #6f7a86;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.ctx div{padding:3px 18px;cursor:pointer}
+.ctx div:hover{background:#0a64c8;color:#fff}
+#lab{padding:8px;background:#edf3fa;border-bottom:1px solid #b9c0c8;overflow:auto;max-height:50%;font-size:12px}
+#lab button,#lab select{font:inherit;margin:2px 1px;padding:3px 5px;border:1px solid #a5b8ce;background:white;color:#163d63;cursor:pointer}
+#lab button:hover{background:#d8edff}
+#lab button.active{background:#175b94;color:white}
+#readout{white-space:pre-line;line-height:1.55;margin-top:5px;font-variant-numeric:tabular-nums;user-select:text}
+#guide{max-height:22%}
+#msgs{min-height:68px}
+#pathNow{overflow-wrap:anywhere;color:#436281;font-size:11px;user-select:text}
+.pop{max-height:90vh;overflow:auto}
+</style>
+</head>
+<body>
+<div class="titlebar"><b>高程标尺模块 交互原型 V1.4.3</b><span>v155–157 · 离线模拟，不连接 ORD</span><button id="reopen" title="清空本次会话的参数记忆并恢复示例图形（MS-04-B）">关闭并重开 DGN</button></div>
+<div class="ribbon" id="ribbon"></div>
+<div class="work">
+  <div class="viewwrap" id="vw">
+    <canvas id="cv"></canvas>
+    <div id="hud"></div>
+    <div class="win" id="ts" style="display:none"><div class="cap"><span id="ts-title"></span><i id="ts-x" title="关闭">×</i></div><div class="body" id="ts-body"></div></div>
+  </div>
+  <aside class="side">
+    <h4>场景回放 · 切换会重置示例图形</h4>
+    <div id="lab">
+      <div id="cases"></div>
+      <div id="actions"></div>
+      <div id="readout"></div>
+      <hr>
+      <div id="pathNow"></div>
+      <button onclick="launch('mgr')">管理库</button><button id="restart">模拟重启</button>
+      <label><input id="ws" type="checkbox">加载 Volumes 模板</label>
+    </div>
+    <h4>演示要点</h4>
+    <div id="guide">
+      鼠标在视口内时：直接键入数字写入参数表，<kbd>Enter</kbd> 提交并锁定，<kbd>End</kbd> 解锁，<kbd>Esc</kbd> 先取消输入、再退出工具；
+      <kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>Tab</kbd> 切换参数行，<kbd>←</kbd><kbd>→</kbd> 切换方式；选项列表用方向键移动、<kbd>Enter</kbd> 或左键采用（HUD-01～07）。<br>
+      左键接受，右键完成 / 返回 / 退出；滚轮缩放视图，按住中键平移。<br>
+      悬停在不支持的图元上显示禁选标识与原因（LOC-01）。黄色虚线为鼠标投影引线（LEAD-01），红色十字为基准标记（3 号色）。<br>
+      青色虚线外框为手动选中的标尺；所有范围的参与标尺均显示洋红色逻辑中心线（5 号色、2 号线型、3 号线宽），手选也不例外；正在完整预览的示例不重复画中心线。缩短/延长时画在执行后的位置。<br>
+      图例：白色=本地线元，青色=Civil 线元（带土木规则，Tool 2、Tool 7 始终保留），灰色虚线=参考线元与参考中的标尺，绿色=候选线元。<br>
+      浏览器中无法演示：Z 轴、跨 Model 写入、事务与撤销、定义库文件读写、宿主崩溃修复（LIFE-01 以 ORD 回归脚本验收）。
+    </div>
+    <h4>消息中心</h4>
+    <div id="msgs"></div>
+  </aside>
+</div>
+<div class="statusbar"><span id="st-stage">未启动工具</span><span id="st-msg"></span></div>
+<script>
+"use strict";
+// ---------- 基础 ----------
+const $ = s => document.querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (props || {})) {
+    if (k === 'class') e.className = props[k];
+    else if (k === 'style') e.style.cssText = props[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), props[k]);
+    else if (k in e) e[k] = props[k];
+    else e.setAttribute(k, props[k]);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c);
+  return e;
+}
+const f3 = v => (+v).toFixed(3);
+const clone = o => JSON.parse(JSON.stringify(o));
+const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"/><circle cx="12" cy="12" r="7"/></svg>';
+
+// ---------- 定义库、模板、样式、Model ----------
+const STYLES = ['样式01', '样式02', '样式03', '样式04', '样式05'];
+const JUSTS = ['左上', '左中', '左下', '中上', '中中', '中下', '右上', '右中', '右下'];
+const SIDES = ['无', '左侧', '右侧', '两侧'];
+const TPLS = ['Road\\Cut\\Main', 'Road\\Cut\\Edge', 'Road\\Fill\\Main', 'Road\\Mark\\Scale', 'Drain\\Pipe\\Main', 'Survey\\Annot'];
+const TSTYLES = ['Arial 3.5 mm Ctr Bot', '仿宋 3.5 mm', '工程字 5 mm', 'Standard'];
+const LAYERS = ['道路中线', '边线', '排水', '标注'];
+const MODELS = [{ id: 1, name: 'Default', is3d: false }, { id: 2, name: '纵断面-K0+000～K1+000', is3d: false }, { id: 3, name: '横断面汇总', is3d: false }, { id: 4, name: '三维模型', is3d: true }];
+let defSeq = 0;
+function newDef(style, name, over) {
+  return Object.assign({ id: 'D' + (++defSeq), style, name, dh: 1, lw: 0.2, rw: 0.2, tpl: '', ticks: '左侧', tm: 1, ltl: 0.25, rtl: 0.25,
+    labels: '左侧', lm: 1, dist: 0.7, dec: 0, tstyle: TSTYLES[0], th: 500, just: '右中' }, over || {});
+}
+function defaultDefs() {
+  defSeq = 0;
+  return [newDef(1, '1m'), newDef(1, '2m', { dh: 2 }), newDef(2, '1m', { lw: 0.3, rw: 0.3 }), newDef(2, '5m', { dh: 5, lw: 0.3, rw: 0.3, lm: 1 }),
+    newDef(3, '1m', { ticks: '两侧' }), newDef(4, '1m', { lw: 0.3, rw: 0.3, labels: '右侧', just: '左中' }), newDef(5, '1m', { ticks: '无' })];
+}
+const seedDefs = defaultDefs();
+const volume = 'Volumes\\Volumes_Fill';
+let LIB = [...clone(seedDefs),newDef(1,'wyx'),newDef(1,'填方',{tpl:volume})];
+let libPath = 'C:\\Users\\WYX\\Documents\\ElevationRuler\\ElevationScaleLibrary.xml';
+const defById = id => LIB.find(d => d.id === id);
+const libraries = new Map([[libPath, LIB],['\\\\Server\\标准库\\ElevationScaleLibrary.xml',[newDef(3,'标准 5m',{dh:5})]],['D:\\导出\\按分类导出_仅样式01.xml',clone(LIB.filter(d=>d.style===1))],['D:\\导出\\单定义.xml',[clone(LIB[7])]]]);
+let savedPath=libPath, exportSeq=0, demo='';
+function checkTemplate(path){
+  if(!path || TPLS.includes(path) || (path===volume && $('#ws').checked)) return true;
+  const msg='找不到元素模板 '+path+'，操作中止，原对象未改动。请选择空路径（激活样式）或加载模板。';
+  status(msg);log(msg);return false;
+}
+function protect(l,keep){
+  const source=scene.lines.find(x=>x.id===l.id);
+  const reason=keep?'勾选保留':!source?'无法复核原 ID':source.ref?'参考':source.clip?'裁剪':source.unknown?'规则无法判定':source.civil||source.rule||source.readOnly&&source.geometry?'Civil 规则':'';
+  log('#'+l.id+' '+(l.label||l.layer)+' → '+(reason?'保留 · '+reason:'删除普通线'));
+  if(reason)return false;
+  scene.lines.splice(scene.lines.indexOf(source),1);return true;
+}
+const defPath = d => STYLES[d.style - 1] + '\\' + d.name;
+
+// ---------- 场景 ----------
+let scene, idSeq, nameSeq;
+function resetScene() {
+  idSeq = 0; nameSeq = 0;
+  const L = (a, b, layer, x) => Object.assign({ id: ++idSeq, a, b, layer }, x || {});
+  scene = {
+    lines: [L([6, 4], [6, 16], '道路中线'), L([10, 5], [10.3, 15], '道路中线'), L([14, 6], [14, 18], '道路中线'),
+      L([18, 4], [18, 12], '边线'), L([4, 22], [16, 22], '边线'), L([20, 20], [30, 24], '边线'),
+      L([24, 4], [24, 14], '边线', { ref: true }), L([28, 5], [28, 13], '道路中线', { civil: true })],
+    arcs: [{ id: ++idSeq, c: [34, 21], r: 2.5 }],
+    texts: [{ id: ++idSeq, p: [8, 18.5], t: '125.300' }, { id: ++idSeq, p: [19.5, 15.5], t: '98.000' }, { id: ++idSeq, p: [27, 17], t: 'K0+120' }],
+    rulers: [], extras:[]
+  };
+  addRuler({ defId:'D1',def:seedDefs[0], axis: 'Y', c0: 34, a: 4, b: 14, base: -5, e0: 0, k: 1 });
+  addRuler({ defId:'D3',def:seedDefs[2], axis: 'Y', c0: 40, a: 6, b: 16, base: 6, e0: 50, k: 1 });
+  addRuler({ defId:'D1',def:seedDefs[0], axis: 'X', c0: 27, a: 34, b: 46, base: 34, e0: 0, k: 1 });
+  addRuler({ defId:'D3',def:seedDefs[2], axis: 'Y', c0: 46, a: 4, b: 12, base: 4, e0: 20, k: 1, ref: true });
+}
+function nextName(d) {
+  const n = nameSeq++;
+  return 'T' + d.style + '_' + d.name + '_' + String.fromCharCode(65 + Math.floor(n / 2600) % 26, 65 + Math.floor(n / 100) % 26) + String(n % 100).padStart(2, '0');
+}
+function addRuler(o) {
+  const d = o.def || defById(o.defId);
+  const r = Object.assign({ off: 0, odd: false, dirty: false }, o, { id: ++idSeq, def: clone(d), name: nextName(d) });
+  scene.rulers.push(r);
+  return r;
+}
+const rLen = r => r.b - r.a;
+const rElev = (r, c) => r.e0 + (c - r.base) / r.k;
+
+// ---------- 视口 ----------
+const cv = $('#cv'), ctx = cv.getContext('2d'), vw = $('#vw');
+const view = { x: 0, y: 0, s: 15 };
+let W = 0, H = 0;
+const w2s = p => [(p[0] - view.x) * view.s, H - (p[1] - view.y) * view.s];
+const s2w = p => [p[0] / view.s + view.x, (H - p[1]) / view.s + view.y];
+function resize() {
+  const r = vw.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+function fitView() { const pad = 292; view.s = Math.max(6, Math.min((W - pad) / 48, (H - 30) / 29)); view.x = 1.5 - pad / view.s; view.y = 30 - (H - 14) / view.s; }   // 让出 Tool Settings 窗口
+
+// 标尺几何：返回线段、块与标注，al=沿轴坐标，cr=垂直轴偏移（右侧为正）
+function rulerGeom(r) {
+  const d = r.def, step = d.dh * r.k, g = { segs: [], rects: [], labels: [] };
+  const cc = r.axis === 'Y' ? r.c0 + r.off : r.c0 - r.off;
+  const P = (al, cr) => r.axis === 'Y' ? [cc + cr, al] : [al, cc - cr];
+  g.P = P;
+  g.segs.push([P(r.a, 0), P(r.b, 0), d.style === 5 ? 'dash' : 'main']);
+  if (d.style === 3 || d.style === 5) { g.segs.push([P(r.a, -d.lw), P(r.b, -d.lw), 'main'], [P(r.a, d.rw), P(r.b, d.rw), 'main']); }
+  if (d.style === 3) g.segs.push([P(r.a, -d.lw), P(r.a, d.rw), 'main'], [P(r.b, -d.lw), P(r.b, d.rw), 'main']);
+  const n0 = Math.ceil((r.a - r.base) / step - 1e-9), n1 = Math.floor((r.b - r.base) / step + 1e-9);
+  if (step > 0 && n1 - n0 < 400) {
+    if (d.style === 2 || d.style === 4) for (let n = Math.floor((r.a - r.base) / step); n * step + r.base < r.b; n++) {
+      const u = Math.max(r.a, r.base + n * step), v = Math.min(r.b, r.base + (n + 1) * step), odd = ((n % 2) + 2) % 2 === 1;
+      if (d.style === 2) g.rects.push({ pts: [P(u, -d.lw), P(v, -d.lw), P(v, d.rw), P(u, d.rw)], fill: odd });
+      else { g.rects.push({ pts: [P(u, -d.lw), P(v, -d.lw), P(v, 0), P(u, 0)], fill: odd }); g.rects.push({ pts: [P(u, 0), P(v, 0), P(v, d.rw), P(u, d.rw)], fill: !odd }); }
+    }
+    for (let n = n0; n <= n1; n++) {
+      const al = r.base + n * step;
+      if (d.ticks !== '无' && n % d.tm === 0) {
+        if (d.ticks !== '右侧') g.segs.push([P(al, -d.lw), P(al, -d.lw - d.ltl), 'tick']);
+        if (d.ticks !== '左侧') g.segs.push([P(al, d.rw), P(al, d.rw + d.rtl), 'tick']);
+      }
+      if (d.labels !== '无' && n % d.lm === 0) {
+        const val = rElev(r, al);
+        if (r.odd && Math.abs(Math.round(val)) % 2 !== 1) continue;
+        const sides = d.labels === '两侧' ? [-1, 1] : [d.labels === '左侧' ? -1 : 1];
+        for (const sd of sides) {
+          let just = sides.length === 2 ? (sd < 0 ? '右中' : '左中') : d.just;
+          if (r.axis === 'X') just = sd < 0 ? '中下' : '中上';   // TXT-04
+          g.labels.push({ p: P(al, sd * d.dist), t: val.toFixed(d.dec), just });
+        }
+      }
+    }
+  }
+  return g;
+}
+function drawRuler(c, r, T, s, color, ghost) {
+  const g = rulerGeom(r);
+  c.save(); c.strokeStyle = color; c.fillStyle = color; c.globalAlpha = ghost ? 0.75 : 1; c.lineWidth = 1;
+  for (const q of g.rects) {
+    c.beginPath(); q.pts.forEach((p, i) => { const t = T(p); i ? c.lineTo(t[0], t[1]) : c.moveTo(t[0], t[1]); }); c.closePath();
+    if (q.fill) c.fill(); c.stroke();
+  }
+  for (const [a, b, kind] of g.segs) {
+    c.setLineDash(kind === 'dash' ? [5, 3] : []); c.lineWidth = kind === 'main' ? 1.4 : 1;
+    const p = T(a), q = T(b); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
+  }
+  c.setLineDash([]);
+  const px = Math.max(1, r.def.th / 1000 * s);
+  if (px >= 3) {
+    c.font = px + 'px Arial';
+    for (const l of g.labels) {
+      c.textAlign = { '左': 'left', '中': 'center', '右': 'right' }[l.just[0]];
+      c.textBaseline = { '上': 'top', '中': 'middle', '下': 'bottom' }[l.just[1]];
+      const t = T(l.p); c.fillText(l.t, t[0], t[1]);
+    }
+  }
+  c.restore();
+}
+const COL = { line: '#f2f2f2', civil: '#35d0e0', ref: '#7f8791', cand: '#22dd44', bad: '#ff8800', ruler: '#e8e8e8', leader: '#ffee00', cross: '#ff0000', center: '#ff00ff', frame: '#00ffff', text: '#ffd9a0' };
+function segLine(a, b, color, w, dash) {
+  const p = w2s(a), q = w2s(b);
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w || 1; ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.restore();
+}
+const leader = (a, b) => segLine(a, b, COL.leader, 2, [7, 5]);   // LEAD-01：4 号色、2 号线型、2 号线宽
+const centerMark = r => { const g = rulerGeom(r); segLine(g.P(r.a, 0), g.P(r.b, 0), COL.center, 3, [7, 5]); };   // CL-01：5 号色、2 号线型、3 号线宽
+function frameMark(r) {                                     // MARK-01：手动选中的标尺，7 号色、2 号线型、2 号线宽外框
+  const g = rulerGeom(r), pad = 3 / view.s, d = r.def, c = [g.P(r.a - pad, -d.lw - pad), g.P(r.b + pad, -d.lw - pad), g.P(r.b + pad, d.rw + pad), g.P(r.a - pad, d.rw + pad)];
+  for (let i = 0; i < 4; i++) segLine(c[i], c[(i + 1) % 4], COL.frame, 2, [7, 5]);
+}
+function crossMark(p) { const s = w2s(p); ctx.save(); ctx.strokeStyle = COL.cross; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s[0] - 15, s[1]); ctx.lineTo(s[0] + 15, s[1]); ctx.moveTo(s[0], s[1] - 15); ctx.lineTo(s[0], s[1] + 15); ctx.stroke(); ctx.restore(); }
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#1b232c'; ctx.lineWidth = 1;
+  for (let x = Math.floor(view.x / 5) * 5; x < view.x + W / view.s; x += 5) { const s = w2s([x, 0]); ctx.beginPath(); ctx.moveTo(s[0], 0); ctx.lineTo(s[0], H); ctx.stroke(); }
+  for (let y = Math.floor(view.y / 5) * 5; y < view.y + H / view.s; y += 5) { const s = w2s([0, y]); ctx.beginPath(); ctx.moveTo(0, s[1]); ctx.lineTo(W, s[1]); ctx.stroke(); }
+  const tool = S.tool, st = k => (tool && tool.lineState ? tool.lineState(k) : null);
+  for (const l of scene.lines) {
+    if (tool && tool.hidden && tool.hidden(l)) continue;
+    const c = st(l); segLine(l.a, l.b, c || (l.ref ? COL.ref : l.civil||l.rule||l.readOnly&&l.geometry ? COL.civil : templateColor(l.tpl)||COL.line), c ? 2.4 : 1.4, l.ref ? [6, 4] : []);
+  }
+  ctx.save();ctx.font='12px Microsoft YaHei';ctx.textAlign='left';
+  for(const l of scene.lines) if(l.label){const [x,y]=w2s(l.b);ctx.fillStyle=COL.line;ctx.fillText('#'+l.id,x-8,y-10);}
+  for(const x of scene.extras)if(x.p){
+    const [a,b]=w2s(x.p);ctx.fillStyle=st(x)||COL.ref;ctx.fillText('◆ '+x.label,a,b);
+  }
+  ctx.restore();
+  for (const a of scene.arcs) { const s = w2s(a.c); ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.arc(s[0], s[1], a.r * view.s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+  ctx.fillStyle = COL.text; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = Math.max(9, 0.9 * view.s) + 'px Arial';
+  for (const t of scene.texts) { const s = w2s(t.p); ctx.fillText(t.t, s[0], s[1]); }
+  for (const r of scene.rulers) {
+    if (tool && tool.hidden && tool.hidden(r)) {if(tool.isSel && tool.isSel(r))frameMark(r);continue;}
+    if (r.ref) ctx.setLineDash([6, 4]);
+    drawRuler(ctx, r, w2s, view.s, r.ref ? COL.ref : templateColor(r.def.tpl)||COL.ruler);
+    ctx.setLineDash([]);
+    if (tool && tool.isSel && tool.isSel(r)) frameMark(r);
+  }
+  const marks=tool?.scopeMarks?.()||[];
+  marks.slice(0,2500).forEach(centerMark);
+  inspectScene(marks);
+  if (tool && tool.overlay) tool.overlay();
+}
+
+// ---------- 拾取 ----------
+function dSeg(p, a, b) {
+  const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-12;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2));
+  return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy);
+}
+function pick(w) {
+  const special=scene.extras.find(x=>x.p&&Math.abs(w[1]-x.p[1])<1&&w[0]>=x.p[0]-.5&&w[0]<x.p[0]+7);
+  if(special)return {kind:'extra',obj:special};
+  const tol = 6 / view.s;
+  for (const t of scene.texts) { const wd = t.t.length * 0.55 * Math.max(9 / view.s, 0.9), ht = Math.max(9 / view.s, 0.9); if (w[0] >= t.p[0] - tol && w[0] <= t.p[0] + wd && w[1] >= t.p[1] - tol && w[1] <= t.p[1] + ht) return { kind: 'text', obj: t }; }
+  for (const r of scene.rulers) { const g = rulerGeom(r); if (dSeg(w, g.P(r.a, 0), g.P(r.b, 0)) <= Math.max(tol, r.def.lw + r.def.rw + r.def.ltl + 0.2)) return { kind: 'ruler', obj: r }; }
+  for (const l of scene.lines) if (dSeg(w, l.a, l.b) <= tol) return { kind: 'line', obj: l };
+  for (const a of scene.arcs) if (Math.abs(Math.hypot(w[0] - a.c[0], w[1] - a.c[1]) - a.r) <= tol && w[1] > a.c[1]) return { kind: 'arc', obj: a };
+  return null;
+}
+function elevOfText(t) { const m = t.t.match(/-?\d+(\.\d+)?/g); return m && m.length === 1 && /^-?\d+(\.\d+)?$/.test(t.t.trim()) ? parseFloat(m[0]) : null; }
+// Tool 2 / Tool 7 线元轴向：与某轴偏差 ≤ 5 mm 视为平行（T2-SEL-06）
+function lineAxis(l) { return !l.a||!l.b||Math.hypot(l.a[0]-l.b[0],l.a[1]-l.b[1])<.1?null:Math.abs(l.a[0] - l.b[0]) <= 0.005 ? 'Y' : Math.abs(l.a[1] - l.b[1]) <= 0.005 ? 'X' : null; }
+// ---------- 会话状态与参数记忆（MS-04-B / MEM-01） ----------
+const S = { tool: null, mp: [0, 0], mw: [0, 0], over: false, modal: 0, hit: null, ban: null };
+let MEM = {};
+const mem = (key, defaults) => MEM[key] || (MEM[key] = Object.assign({}, defaults));
+function status(t) { $('#st-msg').textContent = t || ''; }
+function log(t) { const d = new Date(); $('#msgs').prepend(h('div', null, d.toTimeString().slice(0, 8) + '  ' + t)); }
+
+// ---------- 鼠标位置参数表（HUD-01～07） ----------
+const hud = { tip: '', rows: [], act: 0, buf: '', opts: null, key: '' };
+function renderHud() {
+  const el = $('#hud'), t = S.tool;
+  if (!t || !S.over || S.modal) { hud.opts=null; el.style.display = 'none'; return; }
+  const d = t.hud ? t.hud() : {};
+  const key = (d.rows || []).map(r => r.label).join('|') + '#' + (d.opts ? d.opts.items.join('|') : '');
+  if (key !== hud.key) { hud.key = key; hud.buf = ''; hud.act = 0; }
+  hud.tip = d.tip || ''; hud.rows = d.rows || []; hud.opts = d.opts || null;
+  if (hud.act >= hud.rows.length) hud.act = 0;
+  el.innerHTML = '';
+  if (S.ban) el.append(h('div', { class: 'ban' }, '⦸ ' + S.ban));
+  if (hud.tip) el.append(h('div', { class: 'tip' }, hud.tip));
+  if (hud.rows.length) el.append(h('table', null, hud.rows.map((r, i) => h('tr', { class: i === hud.act ? 'act' : '' },
+    h('td', { class: 'lk' }, r.locked ? '🔒' : ''), h('td', null, r.label),
+    h('td', { class: 'v' }, i === hud.act && hud.buf ? hud.buf + '▏' : (r.sign && r.val >= 0 ? '+' : '') + f3(r.val)),
+    h('td', { class: 'sw' }, r.sw ? '◀▶' : '')))));
+  if (hud.opts) el.append(h('div', { class: 'opts' }, hud.opts.items.map((x, i) => h('div', { class: i === hud.opts.cur ? 'cur' : '' }, x))));
+  el.style.display = el.childNodes.length ? 'block' : 'none';
+  let x = S.mp[0] + 18, y = S.mp[1] + 18;                 // 靠近右、下边缘时翻到鼠标另一侧，保证完整显示
+  if (x + el.offsetWidth > W - 4) x = Math.max(4, S.mp[0] - 18 - el.offsetWidth);
+  if (y + el.offsetHeight > H - 4) y = Math.max(4, S.mp[1] - 18 - el.offsetHeight);
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+}
+let syncList = [];
+function refresh() {
+  renderHud(); draw();
+  for (const f of syncList) f();                       // HUD-04：鼠标位置的值实时写入 Tool Settings
+  $('#st-stage').textContent = S.tool ? S.tool.title + ' · ' + S.tool.stageName() : '未启动工具';
+}
+function commitBuf() {
+  const r = hud.rows[hud.act], v = parseFloat(hud.buf);
+  hud.buf = '';
+  if (!r || !isFinite(v)) return;
+  if (r.commit(v) === false) status('输入值无效，未提交');
+}
+document.addEventListener('keydown', e => {
+  const t = S.tool, ae = document.activeElement;
+  if (S.modal || !t || document.querySelector('.pop')) return;
+  const typing = ae && ae.tagName === 'INPUT' && ae.type === 'text';
+  if (typing || !S.over) { if (e.key === 'Escape' && !typing) exitTool(); return; }   // HUD-07
+  const k = e.key;
+  if (/^[0-9.+\-]$/.test(k) && hud.rows.length) { hud.buf += k; e.preventDefault(); }
+  else if (k === 'Backspace' && hud.buf) { hud.buf = hud.buf.slice(0, -1); e.preventDefault(); }
+  else if (k === 'Enter') { if (hud.buf) commitBuf(); else if (hud.opts) hud.opts.pick(hud.opts.cur); e.preventDefault(); }
+  else if (k === 'End') { const r = hud.rows[hud.act]; if (r && r.unlock) r.unlock(); hud.buf = ''; }
+  else if (k === 'Escape') { if (hud.buf) hud.buf = ''; else { exitTool(); return; } }
+  else if (k.startsWith('Arrow') || k === 'Tab') {
+    e.preventDefault();
+    const d = k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1, vert = k === 'ArrowUp' || k === 'ArrowDown' || k === 'Tab';
+    if (hud.opts) { hud.opts.move((hud.opts.cur + d + hud.opts.items.length) % hud.opts.items.length); }
+    else if (vert && hud.rows.length > 1) { if (hud.buf) commitBuf(); hud.act = (hud.act + d + hud.rows.length) % hud.rows.length; }
+    else if (hud.rows[hud.act] && hud.rows[hud.act].sw) { hud.buf = ''; hud.rows[hud.act].sw(d); }
+  } else return;
+  refresh();
+});
+
+// ---------- 视口鼠标 ----------
+let pan = null;
+function hover() {
+  const t = S.tool; S.hit = pick(S.mw); S.ban = null;
+  if (t && t.locate && S.hit) { const why = t.locate(S.hit); if (why) S.ban = why; }   // LOC-01
+  cv.style.cursor = S.ban ? 'not-allowed' : t ? 'crosshair' : 'default';
+}
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect(); S.mp = [e.clientX - r.left, e.clientY - r.top];
+  if (pan) { view.x -= (S.mp[0] - pan[0]) / view.s; view.y += (S.mp[1] - pan[1]) / view.s; pan = S.mp; }
+  S.mw = s2w(S.mp); S.over = true; hover();
+  if (S.tool && S.tool.move) S.tool.move(S.mw);
+  refresh();
+});
+cv.addEventListener('mouseleave', () => { S.over = false; pan = null; renderHud(); });
+cv.addEventListener('mousedown', e => {
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  closePop();
+  if (e.button === 1) { pan = S.mp; e.preventDefault(); return; }
+  const t = S.tool; if (!t) return;
+  hud.buf = '';
+  if (e.button === 0) {
+    if (hud.opts) hud.opts.pick(hud.opts.cur);
+    else if (S.ban) status(S.ban);                      // 点击不支持的图元：给出原因，不视为点击空白处
+    else t.click(S.mw, S.hit);
+  } else if (e.button === 2) t.reset();
+  if (S.tool) { hover(); if (S.tool.move) S.tool.move(S.mw); }
+  refresh();
+});
+window.addEventListener('mouseup', () => { pan = null; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); const before = s2w(S.mp);
+  view.s = Math.max(4, Math.min(120, view.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  const after = s2w(S.mp); view.x += before[0] - after[0]; view.y += before[1] - after[1];
+  refresh();
+}, { passive: false });
+
+// ---------- 弹出层与对话框 ----------
+let popEl = null;
+function closePop() { if (popEl) { popEl.remove(); popEl = null; } document.querySelectorAll('.ctx').forEach(x => x.remove()); }
+document.addEventListener('mousedown', e => { if (popEl && !popEl.contains(e.target) && !e.target.closest('.dd')) closePop(); if (!e.target.closest('.ctx')) document.querySelectorAll('.ctx').forEach(x => x.remove()); }, true);
+function dialog(title, body, buttons, width) {
+  return new Promise(res => {
+    S.modal++;
+    const close = v => { m.remove(); S.modal--; res(v); refresh(); };
+    const m = h('div', { class: 'mask' }, h('div', { class: 'dlg', style: 'width:' + (width || 380) + 'px' },
+      h('div', { class: 'cap' }, title, h('i', { onclick: () => close(null) }, '×')),
+      h('div', { style: 'padding:10px;line-height:1.6' }, body),
+      h('div', { class: 'foot' }, buttons.map(b => h('button', { class: 'btn' + (b.pri ? ' pri' : ''), onclick: () => close(b.value) }, b.text)))));
+    document.body.append(m);
+  });
+}
+const matchTier = (text, q) => {                       // SRCH-01：原样包含 → 忽略空格符号 → 按顺序包含各字符
+  const t = text.toLowerCase(), ws = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!ws.length) return 0;
+  if (ws.every(w => t.includes(w))) return 1;
+  const strip = x => x.replace(/[\s\\\/_\-.›]/g, '');
+  if (ws.every(w => strip(t).includes(strip(w)))) return 2;
+  const sub = w => { let i = 0; for (const ch of t) if (ch === w[i]) i++; return i >= w.length; };
+  return ws.every(sub) ? 3 : 0;
+};
+const showPath = p => p.split('\\').join(' › ');
+// 结构树 + 搜索共存下拉（SRCH-02 / TPL-02）
+function openTree(anchor, items, cur, onPick, expandAll) {
+  closePop();
+  const open = new Set();
+  for (const it of items) { const seg = it.path.split('\\'); for (let i = 1; i < seg.length; i++) if (expandAll || it.value === cur) open.add(seg.slice(0, i).join('\\')); }
+  const q = h('input', { placeholder: '搜索', oninput: () => { idx = 0; render(); } }), list = h('div', { class: 'list' });
+  let idx = 0, rowsNow = [];
+  function rows() {
+    if (q.value.trim()) {
+      const tiers = items.map(it => [matchTier(it.path, q.value), it]).filter(x => x[0]);
+      const best = Math.min(...tiers.map(x => x[0]));
+      return tiers.filter(x => x[0] === best).map(x => ({ leaf: x[1], text: showPath(x[1].path), depth: 0 }));
+    }
+    const out = [], seen = new Set();
+    for (const it of items) {
+      const seg = it.path.split('\\'); let visible = true;
+      for (let i = 1; i < seg.length && visible; i++) {
+        const g = seg.slice(0, i).join('\\');
+        if (!seen.has(g)) { seen.add(g); out.push({ grp: g, text: (open.has(g) ? '▾ ' : '▸ ') + seg[i - 1], depth: i - 1 }); }
+        visible = open.has(g);
+      }
+      if (visible) out.push({ leaf: it, text: seg[seg.length - 1], depth: seg.length - 1 });
+    }
+    return out;
+  }
+  function render() {
+    rowsNow = rows(); list.innerHTML = '';
+    if (!rowsNow.length) { list.append(h('div', { class: 'none' }, '无匹配项')); return; }
+    if (idx >= rowsNow.length) idx = rowsNow.length - 1;
+    rowsNow.forEach((r, i) => list.append(h('div', { class: 'it' + (r.grp ? ' grp' : '') + (i === idx ? ' cur' : ''), style: 'padding-left:' + (6 + r.depth * 14) + 'px',
+      onmousedown: ev => { ev.preventDefault(); idx = i; act(); } }, r.text)));
+    const c = list.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'nearest' });
+  }
+  function act() {
+    const r = rowsNow[idx]; if (!r) return;
+    if (r.grp) { open.has(r.grp) ? open.delete(r.grp) : open.add(r.grp); render(); }   // 分组只展开或折叠，不可提交
+    else { closePop(); onPick(r.leaf.value); }
+  }
+  q.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') idx = Math.min(idx + 1, rowsNow.length - 1); else if (e.key === 'ArrowUp') idx = Math.max(idx - 1, 0);
+    else if (e.key === 'Enter') { act(); return; } else if (e.key === 'Escape') { closePop(); return; } else return;
+    e.preventDefault(); render();
+  });
+  const b = anchor.getBoundingClientRect();
+  popEl = h('div', { class: 'pop', style: `left:${b.left}px;top:${b.bottom + 1}px;width:${Math.max(230, b.width)}px` }, q, list);
+  document.body.append(popEl);
+  popEl.style.top=Math.max(0,Math.min(b.bottom+1,innerHeight-320))+'px';
+  popEl.style.left=Math.max(0,Math.min(b.left,innerWidth-popEl.offsetWidth))+'px';
+  idx = Math.max(0, rows().findIndex(r => r.leaf && r.leaf.value === cur)); render(); q.focus();
+}
+const defItems = () => LIB.slice().sort((a, b) => a.style - b.style).map(d => ({ path: defPath(d), value: d.id }));
+const tplItems = () => [{ path: '激活样式', value: '' }].concat([...TPLS,...($('#ws').checked?[volume]:[])].map(p => ({ path: p, value: p })));
+// ---------- Tool Settings 构件 ----------
+const tsBody = $('#ts-body');
+function buildTS() {
+  closePop(); syncList = []; tsBody.innerHTML = '';
+  const t = S.tool; if (!t) return;
+  $('#ts-title').textContent = t.title; t.settings(ui);
+}
+const again = () => { buildTS(); if (S.tool) { hover(); refresh(); } };
+const ui = {
+  row(label, ctl) { tsBody.append(h('div', { class: 'row' }, h('label', { title: label }, label), ctl)); return ctl; },
+  combo(label, items, get, set, dis) {
+    const s = h('select', { disabled: !!dis, onchange: () => { set(s.value); again(); } }, items.map(x => h('option', { value: x }, x)));
+    s.value = get(); syncList.push(() => { if (s.value !== get()) s.value = get(); });
+    return this.row(label, s);
+  },
+  num(label, get, set, o) {
+    o = o || {};
+    const i = h('input', { type: 'text', disabled: !!o.dis, value: f3(get()) });
+    const apply = () => {
+      const v = parseFloat(i.value);
+      if (!isFinite(v) || (o.pos && v <= 0) || set(v) === false) status(o.pos ? '须为大于 0 的数值，已恢复原值' : '请输入数值，已恢复原值');
+      i.value = f3(get());
+    };
+    i.addEventListener('change', () => { apply(); refresh(); });
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') { apply(); if (o.lock) o.lock.set(true); i.blur(); refresh(); } });   // ENTER-01
+    syncList.push(() => { if (document.activeElement !== i) i.value = f3(get()); });           // 正在键入时不覆盖
+    if (!o.lock) return this.row(label, i);
+    const c = h('input', { type: 'checkbox', title: o.lock.tip, checked: o.lock.get(), onchange: () => { o.lock.set(c.checked); refresh(); } });
+    syncList.push(() => { c.checked = o.lock.get(); });
+    tsBody.append(h('div', { class: 'row' }, h('label', { class: 'lockwrap' }, c, label), i));
+    return i;
+  },
+  check(label, get, set, dis) {
+    const c = h('input', { type: 'checkbox', checked: get(), disabled: !!dis, onchange: () => { set(c.checked); again(); } });
+    tsBody.append(h('div', { class: 'row' }, h('label', { title: label }, label), h('span', null, c))); return c;
+  },
+  text(label, get, set, dis) { const i = h('input', { type: 'text', value: get(), disabled: !!dis, oninput: () => set(i.value) }); return this.row(label, i); },
+  tree(label, items, get, set, dis, expandAll) {
+    const it = items().find(x => x.value === get());
+    const d = h('div', { class: 'dd' + (dis ? ' dis' : ''), title: it ? showPath(it.path) : '' }, it ? showPath(it.path) : '（未选择）');
+    if (!dis) d.onclick = () => openTree(d, items(), get(), v => { set(v); again(); }, expandAll);
+    return this.row(label, d);
+  },
+  gear(label, tip, fn) { return this.row(label, h('button', { class: 'gear', title: tip, innerHTML: GEAR, onclick: fn })); },
+  preview(getDef, getK) {                                   // PRV-01：无左侧标签，左对齐
+    const c = h('canvas', { class: 'pvbox' }); tsBody.append(h('div', { class: 'row pv' }, c));
+    const redraw = bindPreview(c, getDef, getK); syncList.push(redraw); redraw();
+  }
+};
+// 预览框：滚轮缩放、中键平移、右键复位（T1-05-B）
+function bindPreview(c, getDef, getK) {
+  const st = { z: 1, px: 0, py: 0 }; let drag = null;
+  const redraw = () => drawPreview(c, getDef(), getK ? getK() : 1, st);
+  c.addEventListener('wheel', e => { e.preventDefault(); st.z = Math.max(0.3, Math.min(12, st.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); redraw(); }, { passive: false });
+  c.addEventListener('mousedown', e => { if (e.button === 1) { drag = [e.clientX, e.clientY]; e.preventDefault(); } });
+  c.addEventListener('mousemove', e => { if (drag) { st.px += e.clientX - drag[0]; st.py += e.clientY - drag[1]; drag = [e.clientX, e.clientY]; redraw(); } });
+  window.addEventListener('mouseup', () => { drag = null; });
+  c.addEventListener('contextmenu', e => { e.preventDefault(); st.z = 1; st.px = st.py = 0; redraw(); });
+  return redraw;
+}
+function drawPreview(c, d, k, st) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, hh = c.clientHeight;
+  if (!w || !hh) return;
+  c.width = w * dpr; c.height = hh * dpr;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
+  if (!d) return;
+  const r = { def: d, axis: 'Y', c0: 0, off: 0, a: 0, b: 6 * d.dh * k, base: 0, e0: 0, k, odd: false };
+  const tw = d.th / 1000 * 1.4, side = s => (s ? Math.max(d.ltl, d.labels !== '无' ? d.dist + tw : 0) : 0);
+  const left = d.lw + side(d.ticks !== '右侧' || d.labels !== '右侧'), right = d.rw + side(d.ticks !== '左侧' || d.labels !== '左侧');
+  const s = Math.min(w * 0.86 / (left + right), hh * 0.86 / r.b) * st.z, cx = (right - left) / 2, cy = r.b / 2;
+  drawRuler(g, r, p => [w / 2 + (p[0] - cx) * s + st.px, hh / 2 - (p[1] - cy) * s + st.py], s, '#1f1f1f');
+}
+
+// ---------- 模型选择（MS-07：紧邻工具窗口，右侧优先） ----------
+function closeModels() { const e = $('#mdl'); if (e) e.remove(); }
+function openModels(m) {
+  closeModels();
+  const body = h('div', { class: 'body', style: 'padding:0' });
+  const win = h('div', { class: 'win', id: 'mdl' }, h('div', { class: 'cap', style: 'cursor:default' }, '模型选择', h('i', { onclick: closeModels }, '×')), body);
+  const render = () => {
+    body.innerHTML = '';
+    body.append(h('table', { class: 'grid' }, h('tr', null, h('th', null, ''), h('th', null, '编号'), h('th', null, 'Model 名称')),
+      MODELS.map((x, i) => h('tr', null, h('td', null, h('input', { type: 'checkbox', checked: m.models.includes(x.id), onchange: e => {
+        if (e.target.checked) m.models.push(x.id);
+        else if (m.models.length === 1) { e.target.checked = true; status('至少保留一个生效 Model（MS-06）'); }
+        else m.models = m.models.filter(v => v !== x.id);
+        again();
+      } })), h('td', null, String(i + 1)), h('td', null, x.name + (x.id === 1 ? '（活动）' : ''))))));
+  };
+  render(); vw.append(win);
+  const t = $('#ts').getBoundingClientRect(), v = vw.getBoundingClientRect(), w = win.offsetWidth;
+  let left = t.right - v.left + 4;
+  if (left + w > v.width) left = t.left - v.left - w - 4;
+  win.style.left = Math.max(0, left) + 'px'; win.style.top = (t.top - v.top) + 'px';
+}
+const modelsRow = m => ui.gear('模型选择', '已选 ' + m.models.length + ' 个 Model', () => openModels(m));
+
+// ---------- 工具启动与退出 ----------
+const TOOLS = {};
+const RIBBON = [['mgr', '高程标尺管理器', 'ELEVSCALE MANAGER'], ['line', '线转高程标尺', 'ELEVSCALE LINE'], ['draw', '绘制高程标尺', 'ELEVSCALE DRAW'],
+  ['edit', '编辑高程标尺', 'ELEVSCALE EDIT'], ['sync', '高程标尺同步', 'ELEVSCALE SYNC'], ['replace', '高程标尺替代', 'ELEVSCALE REPLACE'],
+  ['del', '高程标尺删除', 'ELEVSCALE DELETE'], ['ortho', '线元正交转换', 'ELEVSCALE ORTHO'], ['explode', '高程标尺打散', 'ELEVSCALE EXPLODE']];
+function markRibbon() { document.querySelectorAll('#ribbon button').forEach(b => b.classList.toggle('on', b.dataset.key === S.key && !!S.tool)); }
+function launch(key) {
+  exitTool();
+  if (key === 'mgr') { openManager(); return; }
+  if(!LIB.length&&['line','draw','replace'].includes(key))return status('定义库为空，请先在管理器中新建定义');
+  S.key = key; S.tool = TOOLS[key](); $('#ts').style.display = 'block';
+  log('启动：' + S.tool.title); status(''); markRibbon(); buildTS(); hover(); refresh();
+}
+function exitTool() {                                       // LIFE-01：退出后不再刷新定位、参数表与预览
+  if (!S.tool) return;
+  log('退出：' + S.tool.title);
+  S.tool = null; S.ban = null; hud.key = ''; hud.buf = ''; closeModels(); closePop(); syncList = []; tsBody.innerHTML = '';
+  $('#ts').style.display = 'none'; cv.style.cursor = 'default'; markRibbon(); refresh();
+}
+const toggle = (arr, x) => { const i = arr.indexOf(x); if (i < 0) arr.push(x); else arr.splice(i, 1); };
+const rulerWhy = r => r.ref ? '参考文件中的标尺不可处理' : null;
+
+// ---------- Tool 2：线转高程标尺 ----------
+TOOLS.line = () => {
+  const m = mem('line', { def: LIB[0].id, mode: '按选择集', layer: '', base: '整组取小坐标端', e0: 0, k: 1, off: 0, keep: false, models: [1] });
+  if (!defById(m.def)) { m.def = LIB[0].id; status('记忆的定义已删除，改用列表第一项（V-58）'); }
+  let stage = 'SEL', cands = [], axis = null, axes = [], optCur = 0, e0Lock = false; const layers = new Set();
+  const excluded=new Set();
+  const live = () => cands.filter(c => !c.ex);
+  const eff = () => (axis ? live().filter(c => lineAxis(c.l) === axis).map(c => c.l) : []);
+  const inval = () => { if (stage === 'S5') stage = 'S4'; };   // T2-PREV-10：影响结果的参数变化作废预览
+  const validAxes = () => [...new Set(live().map(c => lineAxis(c.l)).filter(Boolean))];
+  function collect() {
+    const ls = m.mode === '按图层' ? [m.layer || LAYERS[0]] : [...layers];
+    cands = scene.lines.concat(scene.extras).filter(l => l.layer&&ls.includes(l.layer)).map(l => ({ l, ex:excluded.has(l.id) }));
+    const a = validAxes(); axis = a.length === 1 ? a[0] : null;
+  }
+  if (m.mode === '按图层') collect();
+  const alongOf = l => { const i = axis === 'Y' ? 1 : 0; return [Math.min(l.a[i], l.b[i]), Math.max(l.a[i], l.b[i])]; };
+  function plan() {
+    const ls = eff(); if (!ls.length) return [];
+    const big = m.base.includes('大'), group = m.base.startsWith('整组');
+    const pool=live().filter(c=>c.l.a&&c.l.b).map(c=>alongOf(c.l));
+    const ext = ls.map(alongOf), gb = big ? Math.max(...pool.map(e => e[1])) : Math.min(...pool.map(e => e[0]));
+    return ls.map((l, i) => ({ l, r: { defId: m.def, def: clone(defById(m.def)), axis, c0: axis === 'Y' ? l.a[0] : l.a[1], off: m.off, a: ext[i][0], b: ext[i][1],
+      base: group ? gb : ext[i][big ? 1 : 0], e0: m.e0, k: m.k, odd: false }, own: ext[i][big ? 1 : 0] }));
+  }
+  const basePts = () => { const p = plan(), g = m.base.startsWith('整组'); const pt = x => axis === 'Y' ? [x.r.c0, x.r.base] : [x.r.base, x.r.c0];
+    if(!g||!p.length)return p.map(pt);
+    const i=axis==='Y'?1:0;
+    return live().filter(c=>c.l.a).flatMap(c=>[c.l.a,c.l.b]).filter(v=>v[i]===p[0].r.base).slice(0,1); };
+  return {
+    title: '线转高程标尺',
+    stats(){return `候选 ${cands.length} · 无端点 ${cands.filter(c=>!c.l.a).length} · 排除 ${cands.length-live().length}\n轴向 ${axis||'待定'} · 可转换 ${eff().length} · 十字 ${stage==='S4'?basePts().length:0}`},
+    stageName: () => ({ SEL: '选择阶段', AXIS: '轴向确认', S4: 'S4 高程输入', S5: 'S5 预览确认' }[stage]),
+    settings(ui) {
+      ui.tree('高程标尺定义', defItems, () => m.def, v => { m.def = v; inval(); }, false, true);
+      ui.combo('转换模式', ['按选择集', '按图层', '选择集对应的图层'], () => m.mode, v => {
+        const seed = live().map(c => c.l.layer); m.mode = v; stage = 'SEL'; layers.clear();
+        if (v === '选择集对应的图层') { seed.forEach(x => layers.add(x)); cands = []; collect(); }   // 以当前候选线元所在图层为准
+        else if (v === '按图层') { cands = []; collect(); } else { cands = []; axis = null; }
+      });
+      if (m.mode === '按图层') ui.combo('图层', ['激活图层', ...LAYERS], () => m.layer || '激活图层', v => { m.layer = v === '激活图层' ? '' : v; cands = []; collect(); stage = 'SEL'; });
+      if (m.mode !== '按选择集') modelsRow(m);
+      ui.combo('高程基准点', ['逐线取小坐标端', '整组取小坐标端', '逐线取大坐标端', '整组取大坐标端'], () => m.base, v => { m.base = v; if (stage === 'S5') stage = 'S4'; });
+      ui.num('基准高程(m)', () => m.e0, v => { m.e0 = v; inval(); });
+      ui.num('竖向放大倍数', () => m.k, v => { m.k = v; inval(); }, { pos: true });
+      ui.num('偏移距离(m)', () => m.off, v => { m.off = v; inval(); });
+      ui.check('保留原始图元', () => m.keep, v => { m.keep = v; });
+      ui.preview(() => defById(m.def), () => m.k);
+    },
+    locate(hit) {
+      if (stage === 'SEL') {
+        if (hit.kind === 'ruler') return '已属于高程标尺的图元不参与转换（V-21-8）';
+        if (hit.kind==='extra'&&cands.some(c=>c.l===hit.obj))return null;
+        if (hit.kind !== 'line') return '不支持的图元类型（V-21-1）';
+        if (cands.some(c => c.l === hit.obj))return null;
+        if(m.mode==='按图层')return '不属于当前图层';
+        if(m.mode==='选择集对应的图层')return null;
+        const a = lineAxis(hit.obj);
+        return !a ? '线元不平行于坐标轴（V-21-7）' : axis && a !== axis ? '与已锁定的 ' + axis + ' 轴向不一致（V-20）' : null;
+      }
+      if (stage === 'S4') return hit.kind === 'text' ? (elevOfText(hit.obj) == null ? '无法提取唯一高程数字' : null) : '本阶段仅可拾取高程文字或 Cell';
+      return null;
+    },
+    click(w, hit) {
+      if (stage === 'SEL') {
+        if (!hit) return;
+        const l = hit.obj, c = cands.find(x => x.l === l);
+        if (m.mode === '选择集对应的图层' && !c) { layers.add(l.layer); collect(); status('已纳入图层“' + l.layer + '”的 ' + cands.filter(x => x.l.layer === l.layer).length + ' 条线元'); }
+        else if (c) { if (m.mode === '按选择集') cands.splice(cands.indexOf(c), 1); else { c.ex = !c.ex; if(c.ex)excluded.add(l.id);else excluded.delete(l.id);status('#'+l.id+(c.ex?' 已人工排除':' 已恢复')); } const a = validAxes(); axis = a.length === 1 ? a[0] : a.includes(axis) ? axis : null; }
+        else { cands.push({ l, ex: false }); if (!axis) axis = lineAxis(l); }
+      } else if (stage === 'S4') {
+        if (hit && hit.kind === 'text') { m.e0 = elevOfText(hit.obj); e0Lock = true; status('已拾取高程 ' + f3(m.e0)); }
+        else if (eff().length) stage = 'S5'; else status('无有效线元，不能进入预览（V-44）');
+      } else if (stage === 'S5') {
+        const p = plan(); let del = 0, kept = 0;
+        if(!checkTemplate(defById(m.def).tpl))return;
+        for (const x of p) { addRuler(x.r); if(protect(x.l,m.keep))del++;else kept++; }
+        if (!m.keep && p.some(x => x.l.ref)) status('参考线元不删除（V-05）'); else status('已创建 ' + p.length + ' 条高程标尺');
+        log('['+MODELS[0].name+'] 线转高程标尺：成功 ' + p.length + '，失败 0；原线元删除 ' + del + '，保留 ' + kept+'；候选中无端点保留 '+cands.filter(c=>!c.l.a).length);
+        excluded.clear();
+        cands = []; axis = null; layers.clear(); stage = 'SEL'; if (m.mode === '按图层') collect();
+      }
+    },
+    reset() {
+      if (stage === 'SEL') {
+        axes = validAxes();
+        if (!cands.length) return exitTool();
+        if (!axes.length) return status('候选集合中没有有效线元，请重新选择或按 Esc 退出');
+        if (axes.length > 1) { optCur = 0; stage = 'AXIS'; } else { axis = axes[0]; stage = 'S4'; }
+      } else if (stage === 'S5') stage = 'S4'; else if(stage==='S4'&&axes.length>1)stage='AXIS';else stage = 'SEL';
+    },
+    hud() {
+      if (stage === 'SEL') return { tip: cands.length ? '左键添加或移除线元，右键完成选择' : '选择要转换的线元，右键退出' };
+      if (stage === 'AXIS') return { tip: '↑↓/←→ 切换轴向，Enter 或左键确认，右键返回', opts: { items: axes.map(a => a + ' 轴'), cur: optCur, move: i => { optCur = i; }, pick: i => { axis = axes[i]; stage = 'S4'; } } };
+      if (stage === 'S4') return { tip: '输入基准高程或拾取高程文字，左键点击空白处确认高程，右键返回',
+        rows: [{ label: '基准高程', val: m.e0, locked: e0Lock, commit: v => { m.e0 = v; e0Lock = true; }, unlock: () => { e0Lock = false; } }] };
+      return { tip: '左键确认转换，右键返回' };
+    },
+    lineState(l) { const c = cands.find(x => x.l === l); if (!c || c.ex) return null; const a = lineAxis(l); return a && (!axis || a === axis) ? COL.cand : COL.bad; },
+    hidden(o) { return stage === 'S5' && shown().some(x => x.l === o); },
+    overlay() {
+      if (stage === 'S4') basePts().forEach(crossMark);
+      if (stage === 'S5') {
+        shown().forEach(x => drawRuler(ctx, x.r, w2s, view.s, COL.cand, true));
+        if (m.base.startsWith('整组')) plan().slice(1,2501).forEach(x => centerMark(x.r));
+      }
+    }
+  };
+  function shown() { const p = plan(); return m.base.startsWith('整组') ? p.slice(0, 1) : p; }   // 整组仅预览代表线元
+};
+
+// ---------- Tool 3：绘制高程标尺 ----------
+TOOLS.draw = () => {
+  const m = mem('draw', { def: LIB[0].id, axis: '自动', e0: 0, k: 1, len: 5, lock: false });
+  if (!defById(m.def)) m.def = LIB[0].id;
+  let stage = 'S1', p1 = null, cur = null, e0Lock = false;
+  function calc(w) {
+    const v = [w[0] - p1[0], w[1] - p1[1]];
+    const ax = m.axis === '自动' ? (Math.abs(v[0]) - Math.abs(v[1]) > 0.001 ? 'X' : 'Y') : m.axis, i = ax === 'X' ? 0 : 1;
+    if (!m.lock) m.len = Math.abs(v[i]);                      // 未锁定时长度随鼠标并同步到 Tool Settings
+    const sg = v[i] >= 0 ? 1 : -1, e = p1[i] + sg * m.len;
+    cur = { ax, proj: ax === 'X' ? [w[0], p1[1]] : [p1[0], w[1]],
+      r: { defId: m.def, def: clone(defById(m.def)), axis: ax, c0: p1[1 - i], off: 0, a: Math.min(p1[i], e), b: Math.max(p1[i], e), base: p1[i], e0: m.e0, k: m.k, odd: false } };
+  }
+  return {
+    title: '绘制高程标尺',
+    stageName: () => ({ S1: 'S1 确定基准高程', S2: 'S2 放置第一点', S3: 'S3 放置第二点' }[stage]),
+    settings(ui) {
+      ui.tree('高程标尺定义', defItems, () => m.def, v => { m.def = v; }, false, true);
+      ui.combo('轴向', ['自动', 'X', 'Y'], () => m.axis, v => { m.axis = v; });
+      ui.num('基准高程(m)', () => m.e0, v => { m.e0 = v; });
+      ui.num('竖向放大倍数', () => m.k, v => { m.k = v; }, { pos: true });
+      ui.num('长度', () => m.len, v => { m.len = v; }, { pos: true, lock: { get: () => m.lock, set: v => { m.lock = v; }, tip: '锁定长度' } });
+      ui.preview(() => defById(m.def), () => m.k);
+    },
+    locate(hit) { return stage !== 'S1' ? null : hit.kind === 'text' ? (elevOfText(hit.obj) == null ? '无法提取唯一高程数字' : null) : '本阶段仅可拾取高程文字或 Cell'; },
+    move(w) { if (stage === 'S3') calc(w); },
+    click(w, hit) {
+      if (stage === 'S1') { if (hit && hit.kind === 'text') { m.e0 = elevOfText(hit.obj); e0Lock = true; status('已拾取高程 ' + f3(m.e0)); } else stage = 'S2'; }
+      else if (stage === 'S2') { p1 = w; stage = 'S3'; calc(w); }
+      else { calc(w); if (m.len < 0.1 - 1e-9) return status('标尺长度须≥0.1 m（V-154）'); if(!checkTemplate(defById(m.def).tpl))return; const r = addRuler(cur.r); status('已创建高程标尺 ' + r.name); log('[Default] 绘制高程标尺：' + r.name + '，' + cur.ax + ' 轴，长度 ' + f3(m.len) + ' m'); stage = 'S2'; }
+    },
+    reset() { if (stage === 'S1') exitTool(); else stage = stage === 'S3' ? 'S2' : 'S1'; },
+    hud() {
+      if (stage === 'S1') return { tip: '输入基准高程或拾取高程文字，左键点击空白处确认高程，右键退出',
+        rows: [{ label: '基准高程', val: m.e0, locked: e0Lock, commit: v => { m.e0 = v; e0Lock = true; }, unlock: () => { e0Lock = false; } }] };
+      if (stage === 'S2') return { tip: '左键放置第一点（基准点），右键返回确认基准高程' };
+      return { tip: '左键放置第二点（' + (cur ? cur.ax : 'Y') + ' 轴），右键返回重新放置第一点',
+        rows: [{ label: '长度', val: m.len, locked: m.lock, commit: v => { if (v <= 0) return false; m.len = v; m.lock = true; calc(S.mw); }, unlock: () => { m.lock = false; calc(S.mw); } }] };
+    },
+    overlay() { if (stage === 'S3' && cur) { leader(S.mw, cur.proj); drawRuler(ctx, cur.r, w2s, view.s, COL.cand, true); } }
+  };
+};
+
+// ---------- Tool 7：线元正交转换 ----------
+TOOLS.ortho = () => {
+  const m = mem('ortho', { axis: '自动', anchor: '线元起点', flip: false, keep: true, tpl: '' });
+  let stage = 'S1', sel = [];
+  function result(l) {
+    const v = [l.b[0] - l.a[0], l.b[1] - l.a[1]], len = Math.hypot(v[0], v[1]);
+    const ax = m.axis === '自动' ? (Math.abs(v[0]) - Math.abs(v[1]) > 0.001 ? 'X' : 'Y') : m.axis, i = ax === 'X' ? 0 : 1;
+    const sg = m.axis === '自动' ? (v[i] >= 0 ? 1 : -1) : 1, d = [0, 0]; d[i] = sg * len;
+    const mid = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2];
+    let s = m.anchor === '线元起点' ? l.a : m.anchor === '线元终点' ? [l.b[0] - d[0], l.b[1] - d[1]] : [mid[0] - d[0] / 2, mid[1] - d[1] / 2];
+    let e = [s[0] + d[0], s[1] + d[1]];
+    if (m.flip) [s, e] = [e, s];                              // 切换方向：位置不变，仅反转矢量走向
+    return { s, e, ax };
+  }
+  return {
+    title: '线元正交转换',
+    stageName: () => (stage === 'S1' ? 'S1 选择线元' : 'S2 预览确认'),
+    settings(ui) {
+      ui.combo('旋转方向', ['自动', 'X', 'Y'], () => m.axis, v => { m.axis = v; });
+      ui.combo('对齐方式', ['线元起点', '线元终点', '线元中点'], () => m.anchor, v => { m.anchor = v; });
+      ui.check('切换方向', () => m.flip, v => { m.flip = v; });
+      ui.check('保留原始元素', () => m.keep, v => { m.keep = v; });
+      ui.tree('元素模板', tplItems, () => m.tpl, v => { m.tpl = v; });
+    },
+    locate(hit) { return stage !== 'S1' ? null : hit.kind === 'ruler' ? '高程标尺成员不参与正交转换' : hit.kind !== 'line' ? '不支持的图元类型（仅直线、共线线串、共线复杂链）' : null; },
+    click(w, hit) {
+      if (stage === 'S1') { if (hit) { toggle(sel, hit.obj); status('已选 ' + sel.length + ' 个'); } return; }
+      let del = 0;
+      if(!checkTemplate(m.tpl))return;
+      for (const l of sel) { const r = result(l); scene.lines.push({ id: ++idSeq, a: r.s, b: r.e, layer: l.layer,tpl:m.tpl }); if(protect(l,m.keep))del++; }
+      status('已处理 ' + sel.length + '：成功 ' + sel.length + '，失败 0，跳过 0');
+      log('[Default] 线元正交转换：成功 ' + sel.length + '；删除原元素 ' + del + '。批次参数：旋转方向=' + m.axis + '，对齐方式=' + m.anchor + '，切换方向=' + (m.flip ? '是' : '否') + '，保留原始元素=' + (m.keep ? '是' : '否') + '，元素模板=' + (m.tpl ? showPath(m.tpl) : '激活样式'));
+      sel = []; stage = 'S1';
+    },
+    reset() { if (stage === 'S2') stage = 'S1'; else if (sel.length) stage = 'S2'; else exitTool(); },
+    hud() { return { tip: stage === 'S1' ? '左键添加或移除线元，右键选择完成' : '左键确认，右键返回' }; },
+    lineState(l) { return sel.includes(l) ? COL.cand : null; },
+    overlay() {
+      if (stage !== 'S2') return;
+      for (const l of sel) {
+        const r = result(l); segLine(r.s, r.e, COL.cand, 2);
+        const a = w2s(r.s), b = w2s(r.e), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / n, uy = (b[1] - a[1]) / n;
+        ctx.save(); ctx.strokeStyle = COL.cand; ctx.fillStyle = '#11161c'; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.moveTo(mx + ux * 9, my + uy * 9); ctx.lineTo(mx - ux * 6 - uy * 6, my - uy * 6 + ux * 6); ctx.lineTo(mx - ux * 6 + uy * 6, my - uy * 6 - ux * 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+    }
+  };
+};
+// ---------- 范围类工具公共 ----------
+const SCOPE2 = ['选择集', '选择集对应的标尺样式'], SCOPE3 = SCOPE2.concat('所有高程标尺');
+function scoped(sel, scope) {
+  const loc = scene.rulers.filter(r => !r.ref);
+  if (scope === '所有高程标尺') return loc;
+  if (scope === SCOPE2[1]) { const ids = new Set(sel.map(r => r.defId)); return loc.filter(r => ids.has(r.defId)); }   // 仅按 DefinitionID（T5-22）
+  return sel.slice();
+}
+const pickRulerWhy = hit => hit.kind !== 'ruler' ? '请拾取高程标尺' : rulerWhy(hit.obj);
+const sameDef = (a, b) => JSON.stringify(Object.assign({}, a, { id: 0 })) === JSON.stringify(Object.assign({}, b, { id: 0 }));
+
+// ---------- Tool 4：编辑高程标尺 ----------
+TOOLS.edit = () => {
+  const MODES = ['缩短/延长', '打断', '高程标尺入库', '标尺构造参数调整', '标尺非构造参数调整', '仅标注奇数高程'];
+  const m = mem('edit', { mode: MODES[0], seScope: SCOPE2[0], lenMode: '增量', val: 0, lock: false, end: '大坐标端', inScope: SCOPE2[0], odScope: SCOPE2[0], toLib: true, newName: '', models: [1] });
+  let stage = 'S1', sel = [], cur = null, moveMax = true, moved = false, pts = [], np = null;
+  const init = () => { stage = m.mode === MODES[2] && m.inScope === SCOPE3[2] ? 'S2' : 'S1'; cur = null; moved = false; pts = []; np = null; };
+  init();
+  const batch = () => m.mode === MODES[0] && m.seScope === SCOPE2[1];
+  const example = () => sel[sel.length - 1];
+  const batchPreview = () => batch() && stage === 'S2' && m.lock && sel.length > 0;      // 批量模式数值已锁定
+  const along = (r, w) => (r.axis === 'Y' ? w[1] : w[0]);
+  const onLine = (r, c) => rulerGeom(r).P(c, 0);
+  const newLen = r => (m.lenMode === '增量' ? rLen(r) + m.val : m.val);
+  function resized(r, max) {                                // 固定端不变，移动同侧端点
+    const L = newLen(r), n = clone(r); n.def = r.def;
+    if (max) n.b = r.a + L; else n.a = r.b - L;
+    return L >= 0.1 - 1e-9 ? n : null;
+  }
+  function follow(w) {
+    if (stage !== 'S3' || m.lock) return;
+    const c = along(cur, w); moved = true;
+    m.val = m.lenMode === '增量' ? (moveMax ? c - cur.b : cur.a - c) : Math.abs(c - (moveMax ? cur.a : cur.b));
+  }
+  function applyResize(list, max) {
+    let ok = 0, skip = 0;
+    for (const r of list) { const n = resized(r, max); if (!n) { skip++; continue; } r.a = n.a; r.b = n.b; ok++; }
+    status('已调整 ' + ok + ' 条高程标尺' + (skip ? '，跳过 ' + skip + ' 条（长度须≥0.1 m）' : '')); log('[Default] 缩短/延长：成功 ' + ok + '，跳过 ' + skip + '；长度方式=' + m.lenMode + '，数值=' + f3(m.val));
+    sel = []; init();
+  }
+  return {
+    title: '编辑高程标尺',
+    stats(){return np?`小端预览 ${f3(np.e0)} · K ${np.k} · 长度 ${f3(rLen(cur))} m`:''},
+    stageName: () => m.mode + ' ' + stage,
+    settings(ui) {
+      ui.combo('编辑模式', MODES, () => m.mode, v => { m.mode = v; sel = []; init(); });
+      if (m.mode === MODES[0]) {
+        ui.combo('修改范围', SCOPE2, () => m.seScope, v => { m.seScope = v; init(); });     // SCOPE-01：切换范围保留已选标尺
+        if (batch()) { ui.combo('移动端', ['大坐标端', '小坐标端'], () => m.end, v => { m.end = v; }); modelsRow(m); }
+        ui.combo('长度方式', ['增量', '固定长度'], () => m.lenMode, v => { m.lenMode = v; m.lock = false; if (cur) follow(S.mw); });
+        ui.num(m.lenMode === '增量' ? '增量(m)' : '长度(m)', () => m.val, v => { m.val = v; }, { lock: { get: () => m.lock, set: v => { m.lock = v; }, tip: '锁定长度' } });
+      } else if (m.mode === MODES[2]) {
+        ui.combo('入库范围', SCOPE3, () => m.inScope, v => { m.inScope = v; stage = v === SCOPE3[2] ? 'S2' : 'S1'; });
+        if (m.inScope !== SCOPE2[0]) modelsRow(m);
+      } else if (m.mode === MODES[3]) {
+        ui.check('编辑后的标尺样式入库', () => m.toLib, v => { m.toLib = v; });
+        ui.text('新标尺名称', () => m.newName, v => { m.newName = v; }, !m.toLib);
+      } else if (m.mode === MODES[4]) {
+        const dis = !np;
+        ui.num('基准高程(m)', () => (np ? np.e0 : 0), v => { np.e0 = v; }, { dis });
+        ui.num('竖向放大倍数', () => (np ? np.k : 1), v => { np.k = v; }, { dis, pos: true });
+        ui.num('偏移距离(m)', () => (np ? np.off : 0), v => { np.off = v; }, { dis });
+      } else if (m.mode === MODES[5]) {
+        ui.combo('修改范围', SCOPE2, () => m.odScope, v => { m.odScope = v; init(); });
+        if (m.odScope === SCOPE2[1]) modelsRow(m);
+      }
+    },
+    locate(hit) {
+      if (stage === 'S1') return pickRulerWhy(hit);
+      if (m.mode === MODES[0] && stage === 'S2' && !batch()) return hit.kind === 'ruler' && sel.includes(hit.obj) ? null : '请点击已选的高程标尺';
+      if (m.mode === MODES[4] && stage === 'S2') return hit.kind === 'text' ? (elevOfText(hit.obj) == null ? '无法提取唯一高程数字' : null) : hit.obj === cur ? null : '本阶段仅可拾取高程文字或 Cell';
+      return null;
+    },
+    move(w) { follow(w); },
+    click(w, hit) {
+      const single = [MODES[1], MODES[3], MODES[4]].includes(m.mode);
+      if (stage === 'S1') {
+        if (!hit) return;
+        if (!single) return toggle(sel, hit.obj);
+        cur = hit.obj; stage = 'S2';
+        if (m.mode === MODES[3]) m.newName = cur.def.name + '_A0';
+        if (m.mode === MODES[4]) np = { e0: rElev(cur, cur.a), k: cur.k, off: cur.off };   // 显示小坐标端的实际高程
+        return buildTS();
+      }
+      if (m.mode === MODES[0]) {
+        if (batch()) {if(!m.lock)return status('请先锁定长度数值');return applyResize(scoped(sel, m.seScope), m.end === '大坐标端');}
+        if(stage==='S2'&&!hit)return status('请拾取已选标尺的移动端');
+        if (stage === 'S2') { cur = hit.obj; const c = along(cur, w); moveMax = Math.abs(c - cur.b) <= Math.abs(c - cur.a); stage = 'S3'; moved = false; if (!m.lock) m.val = m.lenMode === '增量' ? 0 : rLen(cur); return; }
+        return applyResize(sel, moveMax);
+      }
+      if (m.mode === MODES[1]) {
+        if (stage === 'S2' || stage === 'S3') { const c = along(cur, w); if (c < cur.a || c > cur.b) return status('打断点超出标尺范围（V-84）'); pts.push(c); stage = stage === 'S2' ? 'S3' : 'S4'; return; }
+        const cs = Math.min(pts[0], pts[1]), ce = Math.max(pts[0], pts[1]);
+        if (cs - cur.a < 0.1 || cur.b - ce < 0.1) { status('打断后任一段长度须≥0.1 m（V-85）'); pts = []; stage = 'S2'; return; }
+        const second = addRuler(Object.assign(clone(cur), { a: ce, b: cur.b })); cur.b = cs;
+        status('已打断高程标尺 ' + cur.name); log('[Default] 打断：' + cur.name + ' → ' + cur.name + '、' + second.name); return init();
+      }
+      if (m.mode === MODES[2]) {
+        const list = scoped(sel, m.inScope); let add = 0, skip = 0;
+        for (const r of list) {
+          if (LIB.some(d => sameDef(d, r.def))) { skip++; continue; }
+          const d = newDef(r.def.style, r.def.name + '_A' + add, Object.assign(clone(r.def), { name: r.def.name + '_A' + add })); d.id = 'D' + (++defSeq); LIB.push(d); r.defId = d.id; r.dirty = false; add++;
+        }
+        status('入库完成：新增 ' + add + ' 个定义，跳过 ' + skip + ' 个'); log('[Default] 高程标尺入库：新增 ' + add + '，跳过（库中已有相同定义）' + skip);
+        sel = []; stage = m.inScope === SCOPE3[2] ? 'S2' : 'S1'; return;
+      }
+      if (m.mode === MODES[3]) {
+        if (m.toLib && LIB.some(d => d.style === cur.def.style && d.name.toLowerCase() === m.newName.trim().toLowerCase())) return status('名称“' + m.newName + '”在 ' + STYLES[cur.def.style - 1] + ' 中已存在，请修改（V-101）');
+        if (m.toLib && !m.newName.trim()) return status('请输入新标尺名称');
+        const target = cur, snap = Object.assign(clone(cur.def), m.toLib ? { name: m.newName.trim() } : {});
+        return openManager({ adjust: snap, onOk: d => {
+          if (m.toLib) { d.id = 'D' + (++defSeq); LIB.push(clone(d)); target.defId = d.id; target.def = clone(d); target.name = nextName(d); target.dirty = false; }
+          else { target.def = Object.assign(clone(d), { id: target.def.id }); target.dirty = true; }
+          status('已更新高程标尺 ' + target.name + (m.toLib ? '，新定义已入库' : '（含未入库修改）')); log('[Default] 标尺构造参数调整：' + target.name + (m.toLib ? '，入库为 ' + defPath(d) : '，未入库'));
+          init(); again();
+        } });
+      }
+      if (m.mode === MODES[4]) {
+        if (hit && hit.kind === 'text') { np.e0 = elevOfText(hit.obj); return status('已拾取高程 ' + f3(np.e0)); }
+        if (np.e0 === rElev(cur, cur.a) && np.k === cur.k && np.off === cur.off) status('参数未修改，标尺无变化（V-183）');
+        else { Object.assign(cur, np, { base: cur.a }); status('已更新标尺 ' + cur.name + '：基准高程 ' + f3(np.e0) + ' m，竖向放大倍数 ' + f3(np.k) + '，偏移距离 ' + f3(np.off) + ' m'); log('[Default] 标尺非构造参数调整：' + cur.name); }
+        init(); return buildTS();
+      }
+      if (m.mode === MODES[5]) {
+        const list = scoped(sel, m.odScope); let n = 0;
+        for (const r of list) if (!r.odd) { r.odd = true; n++; }
+        status('已对 ' + n + ' 条高程标尺开启仅标注奇数高程'); log('[Default] 仅标注奇数高程：开启 ' + n + '，已开启跳过 ' + (list.length - n)); sel = []; init();
+      }
+    },
+    reset() {
+      if (stage === 'S1') {
+        const multi = [MODES[0], MODES[2], MODES[5]].includes(m.mode);
+        if (!multi || !sel.length) return exitTool();
+        stage = 'S2'; if (m.mode !== MODES[0] || batch()) status('将处理 ' + scoped(sel, m.mode === MODES[0] ? m.seScope : m.mode === MODES[2] ? m.inScope : m.odScope).length + ' 条高程标尺');
+        return;
+      }
+      if (m.mode === MODES[2] && m.inScope === SCOPE3[2]) return exitTool();
+      if (m.mode === MODES[1] && stage !== 'S2') { pts.pop(); stage = stage === 'S4' ? 'S3' : 'S2'; return; }
+      if (m.mode === MODES[0] && stage === 'S3') { stage = 'S2'; return; }
+      init(); if (m.mode === MODES[4]) buildTS();
+    },
+    hud() {
+      if (stage === 'S1') return { tip: [MODES[1], MODES[3], MODES[4]].includes(m.mode) ? '左键拾取高程标尺，右键退出' : '选择高程标尺，右键完成选择' };
+      if (m.mode === MODES[0]) {
+        if (batch()) return { tip: '左键确认执行，右键返回' };
+        if (stage === 'S2') return { tip: '选择示例高程标尺可移动端，右键返回' };
+        const L = newLen(cur), dL = L - rLen(cur);
+        return { tip: !moved && !m.lock ? '移动鼠标确定长度，左键确认，右键返回' : m.lenMode === '增量' ? '长度 ' + f3(L) + ' m，左键确认，右键返回' : '增量 ' + (dL >= 0 ? '+' : '') + f3(dL) + ' m，左键确认，右键返回',
+          rows: [{ label: m.lenMode, val: m.val, sign: m.lenMode === '增量', locked: m.lock, commit: v => { if (m.lenMode !== '增量' && v <= 0) return false; m.val = v; m.lock = true; }, unlock: () => { m.lock = false; follow(S.mw); },
+            sw: () => { m.lenMode = m.lenMode === '增量' ? '固定长度' : '增量'; m.lock = false; follow(S.mw); buildTS(); } }] };
+      }
+      if (m.mode === MODES[1]) return { tip: stage === 'S2' ? '左键拾取打断起点，右键返回' : stage === 'S3' ? '左键拾取打断终点，右键返回' : '左键确认打断，右键返回' };
+      if (m.mode === MODES[2]) return { tip: '左键确认执行入库，右键' + (m.inScope === SCOPE3[2] ? '退出' : '返回') };
+      if (m.mode === MODES[3]) return { tip: m.toLib ? '确认新标尺名称，左键进入参数编辑，右键返回' : '左键进入参数编辑，右键返回' };
+      if (m.mode === MODES[4]) return { rows: [['基准高程', 'e0'], ['竖向放大倍数', 'k'], ['偏移距离', 'off']].map(([label, key]) => ({ label, val: np[key], commit: v => { if (key === 'k' && v <= 0) return false; np[key] = v; } })) };
+      return { tip: '左键确认执行，右键返回' };
+    },
+    isSel(r) { return sel.includes(r) || r === cur; },
+    scopeMarks() {
+      if ([MODES[1], MODES[3]].includes(m.mode)) return cur ? [cur] : [];
+      if (m.mode === MODES[4]) return [];
+      const scope = m.mode === MODES[0] ? m.seScope : m.mode === MODES[2] ? m.inScope : m.odScope;
+      if (batchPreview()) return scoped(sel, scope).filter(r => r !== example() || !resized(r, m.end === '大坐标端')).map(r => resized(r, m.end === '大坐标端') || r);
+      if (m.mode === MODES[0] && stage === 'S3') return sel.filter(r => r !== cur || !resized(r, moveMax)).map(r => resized(r, moveMax) || r);
+      return scoped(sel, scope);
+    },
+    hidden(o) { return (m.mode === MODES[0] && stage === 'S3' && o === cur && !!resized(o,moveMax)) || (m.mode === MODES[4] && stage === 'S2' && o === cur) || (batchPreview() && o === example() && !!resized(o, m.end === '大坐标端')); },
+    overlay() {
+      if (batchPreview()) { const n = resized(example(), m.end === '大坐标端'); if (n) drawRuler(ctx, n, w2s, view.s, COL.cand, true); }   // T4-SE-15：批量只完整预览示例标尺
+      if (m.mode === MODES[0] && stage === 'S3') {
+        const n = resized(cur, moveMax); if (n) drawRuler(ctx, n, w2s, view.s, COL.cand, true);
+        leader(S.mw, onLine(cur, along(cur, S.mw)));
+      }
+      if (m.mode === MODES[1] && cur && stage !== 'S1') {
+        if (stage !== 'S4') leader(S.mw, onLine(cur, along(cur, S.mw)));
+        for (const c of pts) crossTick(onLine(cur, c));
+      }
+      if (m.mode === MODES[4] && stage === 'S2') {
+        const n = Object.assign(clone(cur), np, { base: cur.a }); n.def = cur.def;   // 以小坐标端为基准预览
+        drawRuler(ctx, n, w2s, view.s, COL.cand, true);
+      }
+    }
+  };
+};
+function crossTick(p) { const s = w2s(p); ctx.save(); ctx.strokeStyle = COL.leader; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s[0], s[1], 5, 0, 7); ctx.stroke(); ctx.restore(); }
+
+// ---------- Tool 5：高程标尺同步 / 替代（T5-23） ----------
+function tool5(rep) {
+  const m = mem('t5', { scopeSync: SCOPE3[0], scopeRep: SCOPE2[0], def: '', models: [1] });
+  if (m.def && !defById(m.def)) { m.def = ''; status('请先选择目标高程标尺定义（V-121）'); }
+  let sel = [];
+  const scope = () => (rep ? m.scopeRep : m.scopeSync), all = () => scope() === SCOPE3[2];
+  let stage = all() ? 'S2' : 'S1';
+  return {
+    get title() { return rep ? '高程标尺替代' : '高程标尺同步'; },
+    stageName: () => (all() ? '范围确认' : stage),
+    settings(ui) {
+      ui.combo('操作模式', ['同步', '替代'], () => (rep ? '替代' : '同步'), v => { rep = v === '替代'; S.key = rep ? 'replace' : 'sync'; stage = all() ? 'S2' : 'S1'; markRibbon(); });
+      if (rep) ui.combo('替代范围', SCOPE2, () => m.scopeRep, v => { m.scopeRep = v; });
+      else ui.combo('同步范围', SCOPE3, () => m.scopeSync, v => { m.scopeSync = v; stage = all() ? 'S2' : 'S1'; });
+      if (rep) { ui.tree('高程标尺定义', defItems, () => m.def, v => { m.def = v; }, false, true); ui.preview(() => defById(m.def)); }
+      if (scope() !== SCOPE2[0]) modelsRow(m);
+    },
+    locate(hit) { return stage === 'S1' ? pickRulerWhy(hit) : null; },
+    click(w, hit) {
+      if (stage === 'S1') { if (hit) toggle(sel, hit.obj); return; }
+      if (rep && !m.def) return status('请先选择目标高程标尺定义（V-121）');
+      const list = scoped(sel, scope()); let ok = 0, same = 0, miss = 0;
+      for (const r of list) {
+        const d = rep ? defById(m.def) : defById(r.defId) || LIB.find(x => x.style === r.def.style && x.name.toLowerCase() === r.def.name.toLowerCase());
+        if (!d||!checkTemplate(d.tpl)) { miss++; continue; }
+        if (sameDef(d, r.def) && r.defId === d.id && !r.odd && !r.dirty) { same++; continue; }
+        const renamed = rep && r.defId !== d.id; r.defId = d.id; r.def = clone(d); r.odd = false; r.dirty = false; if (renamed) r.name = nextName(d); ok++;
+      }
+      status((rep ? '替代' : '同步') + '完成：更新 ' + ok + '，无变化 ' + same + (miss ? '，定义不存在 ' + miss : ''));
+      log('[Default] 高程标尺' + (rep ? '替代' : '同步') + '：更新 ' + ok + '，无变化 ' + same + '，定义不存在 ' + miss + '；范围=' + scope());
+      sel = []; stage = all() ? 'S2' : 'S1';
+    },
+    reset() {
+      if (stage === 'S1') { if (!sel.length) return exitTool(); stage = 'S2'; status('将' + (rep ? '替代' : '同步') + ' ' + scoped(sel, scope()).length + ' 条高程标尺'); }
+      else if (all()) exitTool(); else stage = 'S1';
+    },
+    hud() {
+      if (stage === 'S2') return { tip: '左键确认执行，右键' + (all() ? '退出' : '返回') };
+      const d = defById(m.def);
+      return { tip: !rep ? '选择要同步的高程标尺，右键完成选择' : d ? '选择要替代为“' + d.name + '”的高程标尺，右键完成选择' : '选择要替代的高程标尺，右键完成选择' };
+    },
+    isSel(r) { return sel.includes(r); },
+    scopeMarks() { return scoped(sel, scope()); }
+  };
+}
+TOOLS.sync = () => tool5(false);
+TOOLS.replace = () => tool5(true);
+
+// ---------- Tool 6 删除 / Tool 8 打散 ----------
+function removal(del) {
+  const word = del ? '删除' : '打散';
+  const m = mem(del ? 't6' : 't8', { scope: SCOPE3[0], incomplete: false, keepCl: true, tpl: '', models: [1] });
+  let sel = [], busy = false;
+  const all = () => m.scope === SCOPE3[2];
+  async function run() {
+    const list = scoped(sel, m.scope);
+    if (!list.length) return status('没有可' + word + '的高程标尺');
+    busy = true;
+    const body = h('div', null, h('div', { style: 'margin-bottom:6px' }, '将' + word + '以下 ' + list.length + ' 条高程标尺：'),
+      h('table', { class: 'grid' }, h('tr', null, h('th', null, '标尺名称'), h('th', null, '高程标尺定义'), h('th', null, 'Model')), list.map(r => h('tr', null, h('td', null, r.name), h('td', null, showPath(defPath(r.def))), h('td', null, 'Default')))));
+    const yes = await dialog('高程标尺' + word, body, [{ text: '确认' + word, pri: true, value: true }, { text: '取消', value: false }], 420);
+    busy = false;
+    if (!yes) return status('已取消' + word);
+    if(del&&m.keepCl&&!checkTemplate(m.tpl))return;
+    let cl = 0;
+    for (const r of list) {
+      const g = rulerGeom(r);
+      if (del ? m.keepCl : true) { scene.lines.push({ id: ++idSeq, a: g.P(r.a, 0), b: g.P(r.b, 0), layer: '标注',tpl:del?m.tpl:r.def.tpl }); cl++; }
+      if (!del) for (const l of g.labels) scene.texts.push({ id: ++idSeq, p: l.p, t: l.t });
+      scene.rulers.splice(scene.rulers.indexOf(r), 1);
+    }
+    status('已' + word + ' ' + list.length + ' 条高程标尺' + (del && m.keepCl ? '，生成中心线 ' + cl + ' 条' : ''));
+    log('[Default] 高程标尺' + word + '：' + list.length + ' 条' + (del ? '；保留标尺中心线=' + (m.keepCl ? '是，元素模板=' + (m.tpl ? showPath(m.tpl) : '激活样式') : '否') : '；成员恢复为普通图元'));
+    sel = []; refresh();
+  }
+  return {
+    title: '高程标尺' + word,
+    stageName: () => (all() ? '范围确认' : 'S1'),
+    settings(ui) {
+      ui.combo(word + '范围', SCOPE3, () => m.scope, v => { m.scope = v; });
+      ui.check(word + '不完整的标尺', () => m.incomplete, v => { m.incomplete = v; });
+      if (del) { ui.check('保留标尺中心线', () => m.keepCl, v => { m.keepCl = v; }); ui.tree('元素模板', tplItems, () => m.tpl, v => { m.tpl = v; }, !m.keepCl); }
+      if (m.scope !== SCOPE3[0]) modelsRow(m);
+    },
+    locate(hit) { return all() ? null : pickRulerWhy(hit); },
+    click(w, hit) { if (busy) return; if (all()) run(); else if (hit) toggle(sel, hit.obj); },
+    reset() { if (busy) return; if (all() || !sel.length) exitTool(); else run(); },
+    hud() { return { tip: all() ? '左键确认执行，右键退出' : '选择要' + word + '的高程标尺，右键完成选择' }; },
+    isSel(r) { return sel.includes(r); },
+    scopeMarks() { return scoped(sel, m.scope); }
+  };
+}
+TOOLS.del = () => removal(true);
+TOOLS.explode = () => removal(false);
+// ---------- Tool 1：高程标尺管理器 ----------
+// 固定尺寸；左栏搜索框、结构树、预览区三块等宽并与右栏等高；右栏 16 项等宽（T1-05-A）
+const PARAMS = [['name', '标尺名称', 'text'], ['dh', '高程增量(m)', 'num'], ['lw', '左侧标尺宽度(m)', 'num0'], ['rw', '右侧标尺宽度(m)', 'num0'], ['tpl', '元素模板', 'tpl'],
+  ['ticks', '添加刻度线', SIDES], ['tm', '按高程增量倍数创建', 'int'], ['ltl', '左侧刻度线长度(m)', 'num'], ['rtl', '右侧刻度线长度(m)', 'num'],
+  ['labels', '标注位置', SIDES], ['lm', '按高程增量倍数标注', 'int'], ['dist', '距标尺中线距离(m)', 'num0'], ['dec', '小数位数', [0, 1, 2, 3]],
+  ['tstyle', '文字样式', TSTYLES], ['th', '文字高度(mm)', 'num'], ['just', '文字对齐点', JUSTS]];
+function openManager(opt) {
+  opt = opt || {};
+  const adj = !!opt.adjust;
+  let work = clone(LIB), dirty = new Set(), changed = false, q = '', note = '';
+  const tmp = [1, 2, 3, 4, 5].map(s => newDef(s, '1m', { id: 'tmp' + s }));
+  const shut = new Set();
+  let sel = adj ? { t: 'adj' } : { t: 'style', n: 1 };
+  const curObj = () => sel.t === 'adj' ? opt.adjust : sel.t === 'style' ? tmp[sel.n - 1] : sel.t === 'def' ? work.find(d => d.id === sel.id) : null;
+  const invalid = d => !d ? '' : d.style > 1 && d.lw === 0 && d.rw === 0 ? '样式02～05 的左右标尺宽度不能同时为 0（V-160）' : !(d.dh > 0) ? '高程增量须大于 0' : '';
+  const tree = h('div', { class: 'blk tree' }), right = h('div', { class: 'right' }), noteEl = h('div', { class: 'note' });
+  const pv = h('canvas'), act = h('button', { class: 'btn pri act' });
+  const redrawPv = bindPreview(pv, () => { const d = curObj(); return d && !invalid(d) ? d : null; }, () => 1);
+  const search = h('input', { placeholder: '搜索高程标尺', disabled: adj, oninput: () => { q = search.value; renderTree(); } });
+  const gear = h('button', { class: 'gear', title: '高程标尺库文件存储路径', innerHTML: GEAR, disabled: adj, onclick: pathDialog });
+  const imp = h('button', { class: 'btn imp', disabled: adj, onclick: doImport }, '导入'), exp = h('button', { class: 'btn imp', disabled: adj, onclick: doExport }, '导出');
+  const cancel = adj ? h('button', { class: 'btn', onclick: () => close() }, '取消') : null;
+  const dlg = h('div', { class: 'dlg', id: 'mgr' },
+    h('div', { class: 'cap' }, '高程标尺管理器' + (adj ? '（标尺构造参数调整）' : ''), h('i', { onclick: tryClose }, '×')),
+    h('div', { class: 'main' }, h('div', { class: 'left' }, h('div', { class: 'blk srch' }, search), tree, h('div', { class: 'blk pvw' }, pv)), right),
+    h('div', { class: 'bar' }, imp, exp, gear, act, cancel), noteEl);
+  const mask = h('div', { class: 'mask' }, dlg);
+  S.modal++; document.body.append(mask); log('启动：高程标尺管理器');
+  function close() { mask.remove(); S.modal--; closePop(); log('退出：高程标尺管理器'); refresh(); }
+  async function tryClose() {
+    if (adj || (!dirty.size && !changed)) return close();
+    const v = await dialog('高程标尺管理器', '存在未保存的三级定义修改，是否保存？', [{ text: '保存', pri: true, value: 'y' }, { text: '放弃', value: 'n' }, { text: '取消', value: null }]);
+    if (v === 'y') { save(); close(); } else if (v === 'n') close();
+  }
+  function save() { LIB = clone(work); libraries.set(libPath,LIB);dirty.clear(); changed = false; setNote('已保存到定义库 · 五个固定分类'); log('定义库已保存：共 ' + LIB.length + ' 个定义'); renderTree(); renderAct(); }
+  function setNote(t) { note = t; noteEl.textContent = t; noteEl.style.display = t ? 'block' : 'none'; }   // 无提示时不占位
+  function select(s) { sel = s; setNote(invalid(curObj())); renderTree(); renderParams(); renderAct(); redrawPv(); }
+  function renderAct() {
+    act.textContent = adj ? '确定' : sel.t === 'style' ? '新建' : '保存';
+    act.disabled = sel.t === 'root' || (sel.t === 'def' && !dirty.size && !changed);
+  }
+  act.onclick = () => {
+    const d = curObj(), bad = invalid(d);
+    if (adj) { if (bad) return setNote(bad); close(); return opt.onOk(clone(d)); }
+    if (sel.t === 'def') { const b = work.map(invalid).find(Boolean); if (b) return setNote(b); return save(); }
+    if (bad) return setNote(bad);
+    const name = (d.name || '').trim();
+    if (!name) return setNote('请输入标尺名称');
+    if (work.some(x => x.style === d.style && x.name.toLowerCase() === name.toLowerCase())) return setNote('名称“' + name + '”在 ' + STYLES[d.style - 1] + ' 中已存在');
+    const n = Object.assign(clone(d), { id: 'D' + (++defSeq), name }); work.push(n); dirty.add(n.id);
+    const base = name.replace(/_\d+$/, ''); let i = 1; while (work.some(x => x.style === d.style && x.name.toLowerCase() === (base + '_' + i).toLowerCase())) i++;
+    d.name = base + '_' + i;                               // 下一可用名称（T1-02-A）
+    shut.delete(d.style); select({ t: 'def', id: n.id });
+  };
+  let treeIndex=-1;
+  search.addEventListener('input',()=>{treeIndex=-1});
+  search.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){search.value=q='';treeIndex=-1;renderTree();return;}
+    if(!['ArrowUp','ArrowDown','Enter'].includes(e.key))return;
+    e.preventDefault();
+    const nodes=[...tree.querySelectorAll('.n:not(.dis)')].slice(1);
+    if(!nodes.length)return;
+    if(e.key==='Enter'){
+      const item=nodes[treeIndex]||nodes.find(n=>!n.textContent.match(/^[▸▾]/));
+      if(item) item.textContent.match(/^[▸▾]/)?item.dispatchEvent(new MouseEvent('dblclick')):item.click();
+    }else{
+      treeIndex=Math.max(0,Math.min(nodes.length-1,treeIndex+(e.key==='ArrowDown'?1:-1)));
+      nodes.forEach((n,j)=>n.style.outline=j===treeIndex?'1px solid #1975bd':'');
+      nodes[treeIndex].scrollIntoView({block:'nearest'});
+    }
+  });
+  function renderTree() {
+    tree.innerHTML = '';
+    const node = (text, depth, s, dis) => tree.append(h('div', { class: 'n' + (dis ? ' dis' : '') + (!dis && JSON.stringify(s) === JSON.stringify(sel) ? ' sel' : ''), style: 'padding-left:' + (4 + depth * 13) + 'px',
+      onclick: () => { if (!dis) select(s); }, ondblclick: () => { if (!dis && s.t === 'style') { shut.has(s.n) ? shut.delete(s.n) : shut.add(s.n); renderTree(); } },
+      oncontextmenu: e => { e.preventDefault(); if (!dis && s.t === 'def') { select(s); ctxMenu(e); } } }, text));
+    node('▾ 高程标尺样式', 0, { t: 'root' }, adj);
+    let any = false;
+    for (let s = 1; s <= 5; s++) {
+      const kids = work.filter(d => d.style === s && (!q.trim() || matchTier(defPath(d), q)));
+      if (q.trim() && !kids.length) continue;
+      any = any || kids.length > 0;
+      const open = q.trim() || !shut.has(s);
+      node((open ? '▾ ' : '▸ ') + STYLES[s - 1], 1, { t: 'style', n: s }, adj);
+      if (open) for (const d of kids) node((dirty.has(d.id) ? '* ' : '') + d.name, 2, { t: 'def', id: d.id }, adj);
+    }
+    if (q.trim() && !any) tree.append(h('div', { class: 'n dis', style: 'padding-left:17px' }, '无匹配的高程标尺'));
+  }
+  function ctxMenu(e) {
+    closePop();
+    const d = curObj(), item = (t, fn) => h('div', { onmousedown: ev => { ev.stopPropagation(); closePop(); fn(); } }, t);
+    document.body.append(h('div', { class: 'ctx', style: `left:${e.clientX}px;top:${e.clientY}px` },
+      item('复制', () => { let i = 0; while (work.some(x => x.style === d.style && x.name === d.name + '_A' + i)) i++; const n = Object.assign(clone(d), { id: 'D' + (++defSeq), name: d.name + '_A' + i }); work.push(n); dirty.add(n.id); select({ t: 'def', id: n.id }); }),
+      item('重命名', () => { right.querySelector('input').focus(); right.querySelector('input').select(); }),
+      item('删除', async () => { const ok = await dialog('删除定义', '删除“' + d.name + '”？已有标尺保留各自的定义快照，不受影响。', [{ text: '删除', pri: true, value: true }, { text: '取消', value: false }]); if (ok) { work = work.filter(x => x.id !== d.id); dirty.delete(d.id); changed = true; select({ t: 'style', n: d.style }); } })));
+  }
+  function renderParams() {
+    right.innerHTML = '';
+    const d = curObj();
+    const off = k => !d || (adj && k === 'name') || (['tm', 'ltl', 'rtl'].includes(k) && d.ticks === '无') || (k === 'ltl' && d.ticks === '右侧') || (k === 'rtl' && d.ticks === '左侧') || (['lm', 'dist', 'dec', 'tstyle', 'th', 'just'].includes(k) && d.labels === '无');
+    const touch = () => { if (sel.t === 'def') dirty.add(d.id); setNote(invalid(d)); renderTree(); renderAct(); redrawPv(); };
+    for (const [k, label, type] of PARAMS) {
+      let c;
+      if (Array.isArray(type)) {
+        c = h('select', { disabled: off(k), onchange: () => { d[k] = typeof type[0] === 'number' ? +c.value : c.value; if (k === 'labels' && d.labels !== '无' && d.labels !== '两侧') d.just = d.labels === '右侧' ? '左中' : '右中'; touch(); renderParams(); } }, type.map(x => h('option', { value: x }, String(x))));
+        if (d) c.value = d[k];
+      } else if (type === 'tpl') {
+        c = h('div', { class: 'dd' + (off(k) ? ' dis' : ''), title: d && d.tpl ? showPath(d.tpl) : '激活样式' }, d && d.tpl ? showPath(d.tpl) : '激活样式');
+        if (!off(k)) c.onclick = () => openTree(c, tplItems(), d.tpl, v => { d.tpl = v; touch(); renderParams(); });
+      } else {
+        c = h('input', { type: 'text', disabled: off(k), value: d ? (type === 'text' ? d[k] : String(d[k])) : '' });
+        c.addEventListener('change', () => {
+          if (type === 'text') d[k] = c.value;
+          else { const v = parseFloat(c.value), ok = isFinite(v) && (type === 'num0' ? v >= 0 : v > 0) && (type !== 'int' || Number.isInteger(v)); if (!ok) { setNote(label + ' 输入无效，已恢复原值'); c.value = String(d[k]); return; } d[k] = v; }
+          touch();
+        });
+      }
+      right.append(h('div', { class: 'prow' }, h('label', null, label), c));
+    }
+  }
+  async function unsaved(title, body, buttons) { return (!dirty.size && !changed) ? 'go' : dialog(title, body, buttons); }
+  async function doImport() {
+    const v = await unsaved('导入', '模板定义修改尚未保存。', [{ text: '保存修改', pri: true, value: 'save' }, { text: '放弃修改', value: 'drop' }, { text: '取消导入', value: null }]);
+    if (!v) return setNote('已取消导入，未保存修改保留');
+    if (v === 'save') save(); else if (v === 'drop') { work = clone(LIB); dirty.clear(); changed = false; }
+    let name = '导入_10m', i = 0; while (LIB.some(x => x.style === 2 && x.name === name)) name = '导入_10m_A' + (i++);
+    LIB.push(newDef(2, name, { dh: 10, lw: 0.3, rw: 0.3 })); work = clone(LIB);
+    log('导入完成：新增 1（' + STYLES[1] + '\\' + name + '），跳过 0，改名导入 ' + (i ? 1 : 0)); setNote('导入完成，已写入定义库'); select(sel.t === 'def' && !work.some(d => d.id === sel.id) ? { t: 'style', n: 2 } : sel);
+  }
+  async function doExport() {
+    const v = await unsaved('导出', '存在未保存的三级定义修改。是 = 保存修改后导出；否 = 直接导出当前内容；取消 = 取消导出。', [{ text: '是', pri: true, value: 'save' }, { text: '否', value: 'go' }, { text: '取消', value: null }]);
+    if (!v) return;
+    if (v === 'save') save();
+    const n = sel.t === 'def' ? 1 : sel.t === 'style' ? work.filter(d => d.style === sel.n).length : work.length;
+    const path=`D:\\导出\\示例_${++exportSeq}.xml`;
+    libraries.set(path,clone(work.filter(d=>sel.t==='def'?d.id===sel.id:sel.t==='style'?d.style===sel.n:true)));
+    log('可通过路径选择器打开：'+path);
+    setNote('已导出 ' + n + ' 个定义'); log('导出：' + n + ' 个定义（范围：' + (sel.t === 'def' ? '所选定义' : sel.t === 'style' ? STYLES[sel.n - 1] : '全部') + '）');
+  }
+  async function pathDialog() {                             // T1-17 / TECH-23：单行只读路径 + “...”；确定后写入用户级配置变量并立即生效
+    const SAMPLES = [['C:\\Users\\WYX\\Documents\\ElevationRuler\\ElevationScaleLibrary.xml', ''], ['\\\\Server\\标准库\\ElevationScaleLibrary.xml', ''], ['D:\\导出\\按分类导出_仅样式01.xml', ''], ['D:\\旧项目\\不存在的文件.xml', 'V-60'], ['D:\\旧项目\\无法解析.xml', 'V-64']];
+    for(const p of libraries.keys())if(!SAMPLES.some(s=>s[0]===p))SAMPLES.push([p,'']);
+    const mode=h('select',{},['正常','变量锁定','用户级设置未生效','UCF 写入失败'].map(x=>h('option',{},x)));
+    const box = h('input', { type: 'text', readOnly: true, value: libPath, style: 'flex:1;height:22px;border:1px solid #9aa4af;background:#fff;padding:0 4px;user-select:text' });
+    const pickBtn = h('button', { class: 'btn', style: 'min-width:36px', onclick: async () => { const p = await pickSample(SAMPLES, box.value); if (p) box.value = p; } }, '...');
+    const row = h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('span', { style: 'color:#6a7480' }, '库文件路径'), box, pickBtn);
+    const ok = await dialog('高程标尺库文件存储路径', h('div',{},row,'模拟配置环境：',mode), [{ text: '确定', pri: true, value: true }, { text: '取消', value: false }], 620);
+    if (!ok) return;
+    const bad = (SAMPLES.find(s => s[0] === box.value) || [])[1];
+    if (bad === 'V-60') return setNote('未找到高程标尺定义库（V-60），未采用该路径');
+    if (bad === 'V-64') return setNote('定义库结构损坏（V-64），未采用该路径');
+    if (box.value === libPath) return setNote('所选文件即当前定义库，未作更改');
+    // 缺少的固定分类视为空分类：按分类或单个定义导出的文件可直接作为定义库。有未保存修改时先按关闭管理器的规则询问。
+    if([1,2].includes(mode.selectedIndex))return setNote(mode.value+'，未切换');
+    const choice=await unsaved('切换定义库','当前修改尚未保存',[{text:'保存',value:'save'},{text:'放弃',value:'drop'},{text:'取消',value:null}]);
+    if(!choice)return;
+    if(choice==='save')save();
+    libPath=box.value; LIB=libraries.get(libPath);
+    if(mode.selectedIndex!==3)savedPath=libPath;
+    close();openManager();
+    status('已切换高程标尺定义库：'+libPath);
+    log('模拟 CIMROADS_ELEVATION_SCALEBAR_DEFFILE = '+libPath+(mode.selectedIndex===3?'；UCF 写入失败，重新启动后将恢复为原路径':'；已保存至模拟用户配置'));
+  }
+  function pickSample(samples, cur) {
+    return new Promise(res => {
+      const sub = h('div', { class: 'mask', style: 'z-index:70' });
+      let val = cur;
+      const done = v => { sub.remove(); res(v); };
+      sub.append(h('div', { class: 'dlg', style: 'width:470px' }, h('div', { class: 'cap' }, '选择 XML 定义库', h('i', { onclick: () => done(null) }, '×')),
+        h('div', { style: 'padding:10px;line-height:1.9' }, samples.map(s => h('div', null, h('label', null, h('input', { type: 'radio', name: 'libpick', checked: s[0] === cur, onchange: () => { val = s[0]; } }), ' ' + s[0])))),
+        h('div', { class: 'foot' }, h('button', { class: 'btn pri', onclick: () => done(val) }, '打开'), h('button', { class: 'btn', onclick: () => done(null) }, '取消'))));
+      document.body.append(sub);
+    });
+  }
+  select(sel);
+}
+
+// 场景快捷操作调用与视口相同的控制器；样本仅存在本页内存。
+function templateColor(path){return path===volume?'#f9ab60':['#71d8ff','#9d99ff','#8ed69d','#ffda66','#85b8f9','#f6a2c6'][TPLS.indexOf(path)]}
+const scenarios=['原图','参与范围','小端 9','Civil 保护','Default-1 / GCD','缺失模板'];
+function inspectScene(marks){
+  const t=S.tool, rows=[`${MODELS[0].name} · 标尺 ${scene.rulers.filter(r=>!r.ref).length} · 源及普通线 ${scene.lines.length}`];
+  if(t?.scopeMarks){
+    rows.push(`手选框 ${scene.rulers.filter(r=>t.isSel(r)).length} · 中心线 ${Math.min(2500,marks.length)}`);
+    if(marks.length)rows.push(marks.slice(0,4).map(r=>`#${r.id} ${f3(rLen(r))}m`).join(' / '));
+  }
+  if(t?.stats)rows.push(t.stats());
+  if(t&&S.key==='line'&&t.stageName().startsWith('S5'))rows.push(MEM.line.base.startsWith('整组')?'首条完整预览 · 其余画偏移后中心线':'逐线完整预览');
+  if(demo===2&&scene.rulers.length){
+    const r=scene.rulers[0];
+    rows.push(`原件 #${r.id} · E0 ${r.e0} · C0 ${r.base} · K ${r.k}\n实际小端 ${f3(rElev(r,r.a))} · 长度 ${f3(rLen(r))} m`);
+  }
+  if(demo===3)rows.push(...scene.originals.map(l=>`#${l.id} ${l.label} · ${scene.lines.includes(l)?'存在':'已删除'}`));
+  if(demo===4)rows.push('gcd · 486 共享单元 + 486 标签 + 3 文字\n橙色菱形为代表，可点选排除或恢复');
+  if(demo===5)rows.push('填方 → Volumes\\Volumes_Fill\n缺失时拒绝创建。勾选加载后重试，或切到 wyx。');
+  $('#readout').textContent=rows.filter(Boolean).join('\n');
+  $('#pathNow').textContent=`模拟库 · ${LIB.length} 项 · ${libPath}`;
+}
+function demoStep(action){
+  const t=S.tool;
+  if(!t)return status('请重新启动工具或重选场景');
+  if(action==='reset')t.reset();
+  else if(action==='accept'){
+    const opts=t.hud()?.opts;
+    if(opts)opts.pick(opts.cur);else if(t.stageName()!=='轴向确认')t.click([22,25],null);
+  }else{
+    const obj=scene.rulers[0];
+    if(!obj||!['edit','sync','replace','del','explode'].includes(S.key)||!t.stageName().endsWith('S1'))return status('请先返回标尺选择阶段');
+    t.click([34,9],{kind:'ruler',obj});
+  }
+  again();refresh();
+}
+function chooseDemo(i){
+  exitTool();MEM={};demo=i;resetScene();fitView();
+  MODELS[0].name=i===4?'Default-1':'Default';MODELS[0].is3d=i===3||i===4;
+  LAYERS.splice(4);
+  [...$('#cases').children].forEach((b,j)=>b.classList.toggle('active',j===i));
+  const bar=$('#actions');bar.replaceChildren();
+  const button=(label,fn)=>bar.append(h('button',{onclick:fn},label));
+  if(i===1||i===2){
+    if(i===1)launch('sync');
+    else{launch('edit');MEM.edit.mode='标尺非构造参数调整';launch('edit');}
+    button('拾取 / 切换 #13',()=>demoStep('pick'));
+    demoStep('pick');
+    if(i===1){
+      for(const [index,name] of ['选择集','同样式','全部'].entries())button(name,()=>{
+        if(S.key!=='sync'||!S.tool)launch('sync');
+        const scope=[...tsBody.querySelectorAll('select')].find(b=>b.options[0]?.value===SCOPE2[0]);
+        if(!scope)return;
+        scope.value=SCOPE3[index];scope.dispatchEvent(new Event('change'));
+      });
+      button('固定长度 7m',()=>{
+        launch('edit');Object.assign(MEM.edit,{mode:'缩短/延长',seScope:SCOPE2[1],lenMode:'固定长度',val:7,lock:true});
+        launch('edit');demoStep('pick');demoStep('reset');
+      });
+    }else{
+      for(const [label,key,value] of [['K → 2','k',2],['小端 → 12.5','e0',12.5]]){
+        button(label,()=>{
+          const row=S.key==='edit'&&MEM.edit.mode==='标尺非构造参数调整'&&S.tool?.hud()?.rows?.[key==='k'?1:0];
+          if(!row)return status('请先拾取标尺');
+          row.commit(value);again();
+        });
+      }
+    }
+  }
+  if(i>=3){
+    scene={lines:[],extras:[],texts:[],arcs:[],rulers:[]};
+    const layer=i===4?'gcd':'道路中线';
+    function line(a,b,label,flags={}){scene.lines.push({id:++idSeq,layer,a,b,label,...flags});}
+    if(i===3){
+      [['普通 3D · 仅 ReadOnly',{readOnly:true}],['Civil · Rule',{rule:true}],['Civil · ReadOnly + 几何',{readOnly:true,geometry:true}],['已移除规则 · 仅几何',{geometry:true}],['参考',{ref:true}],['裁剪',{clip:true}],['复核失败',{unknown:true}]].forEach(([label,f],j)=>line([6+j*6,5],[6+j*6,19],label,f));
+      scene.originals=scene.lines.slice();
+    }else if(i===4){
+      LAYERS.push(layer,'仅无端点');
+      line([9,6],[9,20],'Y');line([16,10],[38,10],'X');
+      for(const [label,n,x] of [['共享单元',486,15],['标签',486,26],['文字',3,36]]){
+        for(let j=0;j<n;j++)scene.extras.push({id:++idSeq,layer,label,p:j?null:[x,19]});
+      }
+      scene.extras.push({id:++idSeq,label:'圆弧',layer:'仅无端点',p:[20,5]},{id:++idSeq,label:'无图层',layer:null,p:[30,5]});
+    }else{line([12,4],[12,19],'测试线');$('#ws').checked=false;}
+    const d=LIB.find(d=>d.name===(i===5?'填方':'wyx'))||LIB[0];
+    if(!d)return launch('line');
+    MEM.line={def:d.id,mode:'按图层',layer,base:'整组取小坐标端',e0:0,k:1,off:0,keep:false,models:[1]};
+    launch('line');
+    if(i===5&&!d.tpl)log('当前库无填方示例，请切回原始库重选此场景');
+    if(i===4)button('排除 / 恢复共享单元',()=>{
+      if(S.key!=='line'||S.tool?.stageName()!=='选择阶段')return status('请返回选择阶段');
+      const hit={kind:'extra',obj:scene.extras[0]},why=S.tool.locate(hit);
+      if(why)return status(why);
+      S.tool.click(hit.obj.p,hit);refresh();
+    });
+  }
+  if(i){
+    button('右键 · 完成 / 返回',()=>demoStep('reset'));
+    button('左键 · 接受',()=>demoStep('accept'));
+  }
+  refresh();
+}
+window.addEventListener('error',event=>{
+  if(!S.tool)return;
+  exitTool();status('高程标尺：工具发生内部错误，已退出当前工具（详情见消息中心）');
+  log(event.error?.stack||event.message);
+});
+scenarios.forEach((label,i)=>$('#cases').append(h('button',{onclick:()=>chooseDemo(i)},label)));
+$('#restart').onclick=()=>{exitTool();libPath=savedPath;LIB=libraries.get(libPath);chooseDemo(0);log('模拟重启 · '+libPath)};
+$('#ws').onchange=()=>{again();log($('#ws').checked?'已加载 Volumes 模板':'已卸载 Volumes 模板')};
+// ---------- 启动 ----------
+for (const [k, n, ki] of RIBBON) $('#ribbon').append(h('button', { 'data-key': k, onclick: () => launch(k) }, n, h('small', null, ki)));
+$('#ts-x').onclick = exitTool;
+(function dragTS() {
+  const ts = $('#ts'); let d = null;
+  ts.querySelector('.cap').addEventListener('mousedown', e => { if (e.target.tagName !== 'I') { d = [e.clientX - ts.offsetLeft, e.clientY - ts.offsetTop]; closeModels(); } });
+  window.addEventListener('mousemove', e => { if (d) { ts.style.left = Math.max(0, Math.min(W - 60, e.clientX - d[0])) + 'px'; ts.style.top = Math.max(0, Math.min(H - 30, e.clientY - d[1])) + 'px'; } });
+  window.addEventListener('mouseup', () => { d = null; });
+})();
+$('#reopen').onclick = () => { chooseDemo(0); log('已关闭并重新打开 DGN：参数记忆清空，恢复首次使用默认值'); };
+window.addEventListener('resize', () => { resize(); fitView(); refresh(); });
+resetScene(); resize(); fitView(); refresh();
+log('原型已就绪：从上方选择工具开始');
+</script>
+</body>
+</html>

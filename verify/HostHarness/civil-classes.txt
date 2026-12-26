@@ -1,0 +1,129 @@
+# Data gathering, no assertions on classification: EC classes of every kind of line element
+# in a dedicated 2D model and a dedicated 3D model of the drawing copy.
+#   A ordinary line -> civil rule created later     B ordinary line
+#   C civil line                                    D civil line -> rule removed later
+#   E ordinary MicroStation chain                   F civil complex element by PI
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+mkmodel ERCivil2D 2d
+keyin MODEL ACTIVE ERCivil2D
+wait 4000
+assert-model ERCivil2D 2d
+window 19990 19990 20095 20035
+line 20000 20000 0 20000 20010 0
+line 20015 20000 0 20015 20010 0
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20005 20000 0
+wait 600
+dp 20005 20010 0
+wait 1000
+reset
+wait 600
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20010 20000 0
+wait 600
+dp 20010 20010 0
+wait 1000
+reset
+wait 600
+keyin GEOMETRY ELEMENT RULES REMOVE
+wait 2000
+dp 20010 20005 0
+wait 1000
+dp 20022 20005 0
+wait 1000
+reset
+wait 600
+keyin GEOMETRY CIVILRULES CREATE
+wait 2000
+dp 20000 20005 0
+wait 1000
+dp 20022 20015 0
+wait 1000
+reset
+wait 600
+chain 20030 20000 20030 20010 20040 20010
+keyin GEOMETRY COMPLEX CREATE BYPI
+wait 2500
+dp 20050 20000 0
+wait 800
+dp 20050 20010 0
+wait 800
+dp 20060 20010 0
+wait 800
+reset
+wait 1200
+dp 20090 20030 0
+wait 1200
+reset
+wait 800
+civil-at 20000 20005
+civil-at 20015 20005
+civil-at 20005 20005
+civil-at 20010 20005
+civil-at 20035 20005
+civil-at 20055 20005
+civil-at 20050 20005
+mkmodel ERCivil3D 3d
+keyin MODEL ACTIVE ERCivil3D
+wait 4000
+assert-model ERCivil3D 3d
+window 19990 19990 20095 20035
+line 20000 20000 0 20000 20010 0
+line 20015 20000 0 20015 20010 0
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20005 20000 0
+wait 600
+dp 20005 20010 0
+wait 1000
+reset
+wait 600
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20010 20000 0
+wait 600
+dp 20010 20010 0
+wait 1000
+reset
+wait 600
+keyin GEOMETRY ELEMENT RULES REMOVE
+wait 2000
+dp 20010 20005 0
+wait 1000
+dp 20022 20005 0
+wait 1000
+reset
+wait 600
+keyin GEOMETRY CIVILRULES CREATE
+wait 2000
+dp 20000 20005 0
+wait 1000
+dp 20022 20015 0
+wait 1000
+reset
+wait 600
+chain 20030 20000 20030 20010 20040 20010
+keyin GEOMETRY COMPLEX CREATE BYPI
+wait 2500
+dp 20050 20000 0
+wait 800
+dp 20050 20010 0
+wait 800
+dp 20060 20010 0
+wait 800
+reset
+wait 1200
+dp 20090 20030 0
+wait 1200
+reset
+wait 800
+civil-at 20000 20005
+civil-at 20015 20005
+civil-at 20005 20005
+civil-at 20010 20005
+civil-at 20035 20005
+civil-at 20055 20005
+civil-at 20050 20005

@@ -50,8 +50,8 @@ namespace ElevationScale.Ord.Host
             var group = new NamedGroup(name, Marker, flags, dm);
             var memberFlags = new NamedGroupMemberFlags
             {
-                ForwardPropagate = NamedGroupPropagationFlags.GroupLock,
-                BackwardPropagate = NamedGroupPropagationFlags.GroupLock,
+                ForwardPropagate = NamedGroupPropagationFlags.Never,
+                BackwardPropagate = NamedGroupPropagationFlags.Never,
                 GroupPropagate = NamedGroupPropagationFlags.Never,
             };
             group.SetDefaultMemberFlags(memberFlags);

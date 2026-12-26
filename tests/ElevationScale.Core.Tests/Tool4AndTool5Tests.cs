@@ -109,6 +109,146 @@ public class Tool4AndTool5Tests
         Assert.Contains(RulerFactory.Members(segs[1].Instance), m => m.Role == MemberRole.LeftLabel && m.Text == "3");
     }
 
+    static RulerService.CreateRequest Req(string model, RulerDefinition def, double x, double length) => new RulerService.CreateRequest
+    {
+        Model = model, Definition = def, Axis = Axis.Y, Start = new[] { x, 0, 0 }, End = new[] { x, length, 0 },
+        C0 = 0, E0 = 0, K = 1, Source = SourceTool.Tool3, Mode = BaseMode.Draw,
+    };
+
+    // MARK-01：所有范围均画中心线；仅排除完整预览示例，只画活动 Model。
+    [Fact]
+    public void MARK_01_T4_BatchScope_MarksStyleMatesInActiveModel_AndResizePreviewMatchesExecution()
+    {
+        var (h, svc) = MakeHost();
+        var other = Def1("20000000-0000-0000-0000-000000000002", 2, "2m");
+        svc.Create(new[] { Req("Default", Def1(), 0, 5), Req("Default", Def1(), 3, 4), Req("Default", other, 6, 4), Req("Model2", Def1(), 0, 4) }, out _);
+        var models = Models();
+        var (lib, _) = MakeLib(Def1(), other);
+        var picked = h.EnumerateRulers("Default").Single(r => r.Instance.Start[0] == 0);
+
+        // 选择集范围：手动选择的标尺同样画中心线
+        var t4 = new Tool4Controller(h, svc);
+        t4.ModelSelection.Initialize(models, "Default", new[] { 1, 2 });
+        t4.Start("se", models, lib);
+        Assert.True(t4.PickRulerInS1(picked, lib));
+        Assert.False(t4.ScopeExpandsSelection);
+        Assert.Single(RulerMarks.ScopeIncluded(t4.ResolveTargetRulers(models), null, "Default", out _));
+
+        // 对应样式：手选与带入的均标记，开始完整预览后仅排除示例。
+        t4.BatchStyleScope = true;
+        t4.Start("se", models, lib);
+        Assert.True(t4.ScopeExpandsSelection);
+        Assert.Empty(RulerMarks.ScopeIncluded(t4.ResolveTargetRulers(models), t4.SelectedRulers, "Default", out _));
+        Assert.True(t4.PickRulerInS1(picked, lib));
+        Assert.Equal(3, t4.ResolveTargetRulers(models).Count);                      // 含 Model2 中的同定义标尺
+        Assert.Equal(2, RulerMarks.ScopeIncluded(t4.ResolveTargetRulers(models), null, "Default", out _).Count);
+        var marked = RulerMarks.ScopeIncluded(t4.ResolveTargetRulers(models), t4.SelectedRulers, "Default", out int omitted);
+        Assert.Equal(0, omitted);
+        var mate = Assert.Single(marked);
+        Assert.Equal(3.0, mate.Instance.Start[0], 9);                                // 不含手动选中的标尺、其他定义的标尺与 Model2 的标尺
+
+        // 缩短/延长：中心线位置与实际执行结果一致
+        t4.MovingEndIsMax = true;
+        t4.LengthMode = Tool4Ops.LengthMode.Delta;
+        Assert.Equal(6.0, t4.ResizePreview(mate, 2.0).CMax, 9);
+        Assert.Equal(0.0, t4.ResizePreview(mate, 2.0).CMin, 9);
+        t4.LengthMode = Tool4Ops.LengthMode.Fixed;
+        Assert.Equal(3.0, t4.ResizePreview(mate, 3.0).Length, 9);                    // 固定长度按各自标尺计算，不是照搬示例标尺的增量
+        Assert.Same(mate.Instance, t4.ResizePreview(mate, 0.01));                    // 低于最小长度会被跳过（V-76）：保持原位
+        t4.NumericValue = 3.0;
+        t4.IsNumericLocked = true;
+        Assert.True(t4.ConfirmSelectionToS2(models));
+        Assert.True(t4.ExecuteBatchOrNormalSe(models));
+        Assert.Equal(3.0, h.EnumerateRulers("Default").Single(r => r.Instance.Start[0] == 3).Instance.Length, 9);
+
+        // 预览上限：超出部分不画，并报告被省略的条数
+        var all = h.EnumerateRulers("Default").ToList();
+        var capped = RulerMarks.ScopeIncluded(all, new RulerRecord[0], "Default", out int cut, limit: 2);
+        Assert.Equal(2, capped.Count);
+        Assert.Equal(1, cut);
+    }
+
+    [Fact]
+    public void MARK_01_T4_Inbound_And_T5_Scopes_MarkManualAndIncludedRulers()
+    {
+        var (h, svc) = MakeHost();
+        var other = Def1("20000000-0000-0000-0000-000000000002", 2, "2m");
+        svc.Create(new[] { Req("Default", Def1(), 0, 5), Req("Default", Def1(), 3, 4), Req("Default", other, 6, 4), Req("Model2", Def1(), 0, 4) }, out _);
+        var models = Models();
+        var (lib, _) = MakeLib(Def1(), other);
+        var picked = h.EnumerateRulers("Default").Single(r => r.Instance.Start[0] == 0);
+
+        // Tool 4 入库：选择集对应的标尺样式
+        var t4 = new Tool4Controller(h, svc) { InboundScope = RangeScopeKind.SelectionStyle };
+        t4.ModelSelection.Initialize(models, "Default", new[] { 1, 2 });
+        t4.Start("in", models, lib);
+        Assert.True(t4.ScopeExpandsSelection);
+        Assert.True(t4.PickRulerInS1(picked, lib));
+        Assert.Equal(2, RulerMarks.ScopeIncluded(t4.ResolveTargetRulers(models), null, "Default", out _).Count);
+
+        // Tool 4 入库：所有高程标尺 —— 没有手动选择，活动 Model 的参与标尺全部画中心线
+        t4.InboundScope = RangeScopeKind.AllRulers;
+        t4.Start("in", models, lib);
+        Assert.Equal(3, RulerMarks.ScopeIncluded(t4.ResolveTargetRulers(models), t4.SelectedRulers, "Default", out _).Count);
+
+        // Tool 5 同步
+        var t5 = new Tool5Controller(h, svc) { Scope = RangeScopeKind.Selection };
+        t5.ModelSelection.Initialize(models, "Default", new[] { 1, 2 });
+        t5.Start(replaceMode: false, models, lib);
+        t5.SelectedRulers.Add(picked);
+        Assert.Single(RulerMarks.ScopeIncluded(t5.EditableExecutionSet(models), null, "Default", out _));
+
+        t5.Scope = RangeScopeKind.SelectionStyle;
+        Assert.Equal(2, RulerMarks.ScopeIncluded(t5.EditableExecutionSet(models), null, "Default", out _).Count);
+
+        t5.Start(replaceMode: true, models, lib, preselection: new[] { picked });
+        Assert.Equal(2, RulerMarks.ScopeIncluded(t5.EditableExecutionSet(models), null, "Default", out _).Count);
+
+        t5.Scope = RangeScopeKind.AllRulers;
+        t5.Start(replaceMode: false, models, lib);
+        Assert.Empty(t5.SelectedRulers);
+        Assert.Equal(3, RulerMarks.ScopeIncluded(t5.EditableExecutionSet(models), t5.SelectedRulers, "Default", out _).Count);
+        Assert.Single(RulerMarks.ScopeIncluded(t5.EditableExecutionSet(models), t5.SelectedRulers, "Model2", out _));   // 切换活动 Model 后只标记该 Model
+    }
+
+    [Fact]
+    public void T4_NP_ShowsAndEditsSmallEndElevation()
+    {
+        var (h, svc) = MakeHost();
+        // 基准坐标 c0 = 0、E0 = 0，但标尺范围为 9～14：小坐标端的实际高程为 9
+        svc.Create(new[]
+        {
+            new RulerService.CreateRequest { Model = "Default", Definition = Def1(), Axis = Axis.Y, Start = new[] { 0.0, 9, 0 }, End = new[] { 0.0, 14, 0 }, C0 = 0, E0 = 0, K = 1, Source = SourceTool.Tool3, Mode = BaseMode.Draw },
+        }, out _);
+        var (lib, _) = MakeLib(Def1());
+        var t4 = new Tool4Controller(h, svc);
+        t4.Start("np", Models(), lib);
+        Assert.True(t4.PickRulerInS1(h.EnumerateRulers("Default").Single()));
+        Assert.Equal(9.0, t4.NpBaseElevation, 9);                         // 拾取后即显示小坐标端的实际高程，而不是存储的 E0
+
+        // 未修改直接确认：无变化，基准坐标不改写
+        Assert.Equal(EditOutcome.NoChange, t4.ConfirmNonConstruct());
+        Assert.Equal(0.0, h.EnumerateRulers("Default").Single().Instance.C0, 9);
+
+        // 仅修改竖向放大倍数：以小坐标端为基准，小坐标端高程保持 9
+        Assert.True(t4.PickRulerInS1(h.EnumerateRulers("Default").Single()));
+        t4.NpVerticalScale = 2.0;
+        Assert.Equal(EditOutcome.Success, t4.ConfirmNonConstruct());
+        var scaled = h.EnumerateRulers("Default").Single().Instance;
+        Assert.Equal(9.0, scaled.C0, 9);
+        Assert.Equal(9.0, Tool4Ops.SmallEndElevation(scaled), 9);
+        Assert.Equal(11.5, Formulas.Elevation(scaled.CMax, scaled.C0, scaled.E0, scaled.K), 9);   // 9 + 5 / 2
+
+        // 修改基准高程：小坐标端高程改为 20，长度不变
+        Assert.True(t4.PickRulerInS1(h.EnumerateRulers("Default").Single()));
+        Assert.Equal(9.0, t4.NpBaseElevation, 9);
+        t4.NpBaseElevation = 20;
+        Assert.Equal(EditOutcome.Success, t4.ConfirmNonConstruct());
+        var moved = h.EnumerateRulers("Default").Single().Instance;
+        Assert.Equal(20.0, Tool4Ops.SmallEndElevation(moved), 9);
+        Assert.Equal(5.0, moved.Length, 9);
+    }
+
     [Fact]
     public void TC_T4_16_17_18_23_24_25_ConstructTx04A_CancelS1_InboundEscAbort_AndNonConstruct()
     {
@@ -226,7 +366,7 @@ public class Tool4AndTool5Tests
         t5Rep.Start(replaceMode: true, models, lib, rememberedTargetDefinitionId: "deadbeef-0000-0000-0000-000000000000");
         Assert.Null(t5Rep.ReplaceTarget);
         Assert.Contains(Messages.Format("V-121"), h.StatusLog);
-        Assert.Equal(Messages.Format("V-111b"), t5Rep.CurrentCursorPrompt());
+        Assert.Equal("添加高程标尺到选择集，右键完成选择", t5Rep.CurrentCursorPrompt());
 
         // 3) S2 实时修改目标定义即时更新 V-116（T5-15），且替代为同一定义按同步处理输出 V-122（T5-10）
         var currentRuler = h.EnumerateRulers("Default").First();
@@ -251,5 +391,44 @@ public class Tool4AndTool5Tests
         t5Empty.SelectedRulers.Add(h.EnumerateRulers("Default").First());
         Assert.False(t5Empty.Execute(models, lib));
         Assert.Contains(Messages.Format("V-128"), h.StatusLog);
+    }
+
+    [Fact]
+    public void TC_T4_CP_PreservesUncheckedToLibraryAcrossRestart_AndScopeSwitchKeepsSelectedRulers()
+    {
+        var (h, svc) = MakeHost();
+        var d1 = Def1("10000000-0000-0000-0000-000000000001", 1, "1m");
+        svc.Create(new[]
+        {
+            new RulerService.CreateRequest { Model = "Default", Definition = d1, Axis = Axis.Y, Start = new[] { 0.0, 0, 0 }, End = new[] { 0.0, 5, 0 }, C0 = 0, E0 = 0, K = 1, Source = SourceTool.Tool3, Mode = BaseMode.Draw },
+            new RulerService.CreateRequest { Model = "Model2", Definition = d1, Axis = Axis.Y, Start = new[] { 2.0, 0, 0 }, End = new[] { 2.0, 5, 0 }, C0 = 0, E0 = 0, K = 1, Source = SourceTool.Tool3, Mode = BaseMode.Draw },
+        }, out _);
+
+        var (writableLib, _) = MakeLib(d1);
+        var models = Models();
+
+        // 1) CP 模式取消勾选入库后再次 Start("cp") 不应被重置回 true；只读库则强制置 false
+        var t4 = new Tool4Controller(h, svc) { ToLibrary = false };
+        t4.Start("cp", models, writableLib);
+        Assert.False(t4.ToLibrary);
+
+        var roFs = new MemFs { Text = DefinitionLibrary.BuildDocument(new[] { d1 }).ToString(), Writable = false };
+        var roLib = DefinitionLibrary.Open("C:\\cfg\\scale.xml", roFs);
+        var t4Ro = new Tool4Controller(h, svc) { ToLibrary = true };
+        t4Ro.Start("cp", models, roLib);
+        Assert.False(t4Ro.ToLibrary);
+
+        // 2) Tool 5 从 Selection 切换到 SelectionStyle 时传入已选标尺保留选择并扩展同样式标尺
+        var t5 = new Tool5Controller(h, svc) { Scope = RangeScopeKind.Selection };
+        t5.ModelSelection.Initialize(models, "Default");
+        t5.ModelSelection.SetChecked(models, 2, true);
+        t5.Start(false, models, writableLib);
+        t5.SelectedRulers.Add(h.EnumerateRulers("Default").First());
+
+        var keep = t5.SelectedRulers.ToList();
+        t5.Scope = RangeScopeKind.SelectionStyle;
+        t5.Start(false, models, writableLib, null, keep);
+        Assert.Single(t5.SelectedRulers);
+        Assert.Equal(2, t5.EditableExecutionSet(models).Count);
     }
 }

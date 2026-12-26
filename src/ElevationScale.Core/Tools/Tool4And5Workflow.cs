@@ -67,6 +67,18 @@ namespace ElevationScale.Core.Tools
             ((Mode == "se" || Mode == "od") && BatchStyleScope) ||
             (Mode == "in" && InboundScope == RangeScopeKind.AllRulers);
 
+        /// <summary>MARK-01：当前模式与范围是否会带入未手动选中的标尺。</summary>
+        public bool ScopeExpandsSelection =>
+            ((Mode == "se" || Mode == "od") && BatchStyleScope) ||
+            (Mode == "in" && InboundScope != RangeScopeKind.Selection);
+
+        /// <summary>
+        /// T4-SE-12 / MARK-01：缩短/延长预览中某条参与标尺执行后的实例。
+        /// 数值使该标尺被跳过（V-76）或无变化时返回原实例，与实际执行结果一致。
+        /// </summary>
+        public RulerInstance ResizePreview(RulerRecord r, double value) =>
+            Tool4Ops.ShortenExtend(r.Instance, MovingEndIsMax, LengthMode, value, _host.UorMeters(r.Model)).Result ?? r.Instance;
+
         public void Start(string mode, IReadOnlyList<ModelDescriptor> allModels, DefinitionLibrary lib, IEnumerable<RulerRecord> preselection = null)
         {
             Mode = (mode ?? "se").Trim().ToLowerInvariant();
@@ -78,8 +90,9 @@ namespace ElevationScale.Core.Tools
 
             if (Mode == "cp")
             {
-                // T4-CP-01 / T4-CP-11 / T4-CP-12：预选择集直接忽略、不提示；只读/缺失/损坏库仅允许不入库修改
-                ToLibrary = lib != null && lib.State == LibraryState.Writable;
+                // T4-CP-01 / T4-CP-11 / T4-CP-12：预选择集直接忽略、不提示；只读/缺失/损坏库仅允许不入库修改，可写库保留上次入库勾选状态
+                if (lib == null || lib.State != LibraryState.Writable)
+                    ToLibrary = false;
                 if (lib != null && (lib.State == LibraryState.Missing || lib.State == LibraryState.Corrupt))
                     _host.Status(Messages.Format(lib.StateMessageId));
                 Stage = "S1";
@@ -115,7 +128,9 @@ namespace ElevationScale.Core.Tools
                     RefreshInboundStatus(allModels);
                     return;
                 }
-                var ok = pre.Where(CanExtractSnapshotForInbound).ToList();
+                var ok = pre.Where(r => InboundScope == RangeScopeKind.SelectionStyle
+                    ? CanExtractSnapshotForInbound(r) && r.Instance?.DefinitionId != null
+                    : CanExtractSnapshotForInbound(r)).ToList();
                 SelectedRulers.AddRange(ok);
                 if (ok.Count > 0) ExampleRuler = ok.Last();
                 Stage = "S1";
@@ -252,7 +267,7 @@ namespace ElevationScale.Core.Tools
                 SelectedRulers.Clear();
                 SelectedRulers.Add(hit);
                 ExampleRuler = hit;
-                NpBaseElevation = hit.Instance.E0;
+                NpBaseElevation = Tool4Ops.SmallEndElevation(hit.Instance);   // 显示并编辑小坐标端的实际高程
                 NpVerticalScale = hit.Instance.K;
                 NpOffset = hit.Instance.Offset;
                 Stage = "S2";
@@ -580,12 +595,7 @@ namespace ElevationScale.Core.Tools
         public string CurrentCursorPrompt()
         {
             if (Stage == "S1")
-            {
-                if (!IsReplace) return Messages.Format("V-110");
-                return ReplaceTarget != null
-                    ? Messages.Format("V-111a", new Dictionary<string, object> { ["目标定义"] = ReplaceTarget.Name })
-                    : Messages.Format("V-111b");
-            }
+                return "添加高程标尺到选择集，右键完成选择";
             if (Stage == "RANGE") return "左键确认执行，右键退出";
             if (Stage == "S2") return "左键确认执行，右键返回";
             return "";

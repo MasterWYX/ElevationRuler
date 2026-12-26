@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Reflection;
@@ -159,12 +160,12 @@ public class Tool1ManagerWinFormsTests
             var bounds = form.Bounds;
             foreach (int y in new[] { bounds.Top + 1, bounds.Bottom - 2 })
             {
-                Assert.Equal(18, Hit(bounds.Left + bounds.Width / 2, y));
-                Assert.Equal(10, Hit(bounds.Left + 1, y));
-                Assert.Equal(11, Hit(bounds.Right - 2, y));
+                Assert.DoesNotContain(Hit(bounds.Left + bounds.Width / 2, y), new[] { 10, 11, 12, 13, 14, 15, 16, 17 });
+                Assert.DoesNotContain(Hit(bounds.Left + 1, y), new[] { 10, 11, 12, 13, 14, 15, 16, 17 });
+                Assert.DoesNotContain(Hit(bounds.Right - 2, y), new[] { 10, 11, 12, 13, 14, 15, 16, 17 });
             }
-            Assert.Equal(10, Hit(bounds.Left + 1, bounds.Top + bounds.Height / 2));
-            Assert.Equal(11, Hit(bounds.Right - 2, bounds.Top + bounds.Height / 2));
+            Assert.DoesNotContain(Hit(bounds.Left + 1, bounds.Top + bounds.Height / 2), new[] { 10, 11, 12, 13, 14, 15, 16, 17 });
+            Assert.DoesNotContain(Hit(bounds.Right - 2, bounds.Top + bounds.Height / 2), new[] { 10, 11, 12, 13, 14, 15, 16, 17 });
         }
     }
 
@@ -241,16 +242,48 @@ public class Tool1ManagerWinFormsTests
         using (var form = new ManagerForm(SampleLib()) { ShowInTaskbar = false, Opacity = 0 })
         {
             form.Show();
+            Application.DoEvents();
             int height = form.Height, width = form.Width;
             form.Size = new Size(width + 50, height + 100);
+            Application.DoEvents();
+            Assert.Equal(width, form.Width);
             Assert.Equal(height, form.Height);
-            Assert.Equal(width + 50, form.Width);
             form.Height = height - 100;
+            Application.DoEvents();
             Assert.Equal(height, form.Height);
             Assert.Equal(form.Splitter.Panel1.Height, form.Splitter.Panel2.Height);
-            Assert.Equal(form.Preview.Bottom + form.Preview.Parent.Top,
-                form.Parameters.Bottom + form.Parameters.Parent.Top);
             Assert.True(form.Parameters.JustificationCombo.Bottom <= form.Parameters.ClientSize.Height || form.Parameters.VerticalScroll.Visible);
+
+            var searchPanel = form.SearchBox.Parent.Parent;
+            var treePanel = form.StructureTree.Parent.Parent;
+            var preview = form.Preview;
+            var leftMain = preview.Parent;
+            Assert.Equal(searchPanel.Width, treePanel.Width);
+            Assert.Equal(searchPanel.Width, preview.Width);
+            Assert.True(searchPanel.Right <= leftMain.ClientSize.Width);
+            Assert.True(treePanel.Right <= leftMain.ClientSize.Width);
+            Assert.True(preview.Right <= leftMain.ClientSize.Width);
+
+            int leftTopY = leftMain.PointToScreen(Point.Empty).Y;
+            int leftBottomY = leftMain.PointToScreen(new Point(0, leftMain.Height)).Y;
+            int rightTopY = form.Parameters.PointToScreen(Point.Empty).Y;
+            int rightBottomY = form.Parameters.PointToScreen(new Point(0, form.Parameters.Height)).Y;
+            Assert.Equal(rightTopY, leftTopY);
+            Assert.Equal(rightBottomY, leftBottomY);
+
+            // 右栏全部 16 个参数输入/选择控件严格等宽对齐
+            var editors = form.Parameters.AllEditors;
+            Assert.Equal(16, editors.Count);
+            int expectedLeft = editors[0].Left;
+            int expectedWidth = editors[0].Width;
+            int expectedRight = editors[0].Right;
+            Assert.InRange(expectedWidth, 90, 120);
+            foreach (var ed in editors)
+            {
+                Assert.Equal(expectedLeft, ed.Left);
+                Assert.Equal(expectedWidth, ed.Width);
+                Assert.Equal(expectedRight, ed.Right);
+            }
         }
     }
 
@@ -495,5 +528,68 @@ public class Tool1ManagerWinFormsTests
         Assert.True(ManagerViewGuard.IsAllowedHostCommand("ROTATE VIEW"));
         Assert.False(ManagerViewGuard.IsAllowedHostCommand("FIT VIEW"));
         Assert.False(ManagerViewGuard.IsAllowedHostCommand("MODEL ACTIVE Default"));
+    }
+
+    [Fact]
+    public void T1_17_TECH_23_ChosenLibraryPathIsAppliedOnlyWhenValidAndConfirmed()
+    {
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "er-libpath-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(dir);
+        try
+        {
+            // 管理器按“样式01”分类导出的文件：只含一个分类，应可作为定义库采用
+            string subset = System.IO.Path.Combine(dir, "1.xml");
+            System.IO.File.WriteAllText(subset, SampleLib().Export(style: 1));
+            string broken = System.IO.Path.Combine(dir, "broken.xml");
+            System.IO.File.WriteAllText(broken, "<Broken><Unclosed>");
+            var applied = new List<string>();
+
+            using (var f = new ManagerForm(SampleLib()))
+            {
+                f.CreateControl();
+                Assert.False(f.TryApplyLibraryPath(subset));   // 无宿主回调时不谎称已生效
+                Assert.Null(f.AppliedLibraryPath);
+            }
+
+            using (var f = new ManagerForm(SampleLib(), applyLibraryPath: p => { applied.Add(p); return null; }))
+            {
+                bool closed = false;
+                f.FormClosed += (s, e) => closed = true;
+                Assert.NotEqual(IntPtr.Zero, f.Handle);   // 未显示的窗体需先建句柄，Close 才会走正常关闭流程
+
+                Assert.False(f.TryApplyLibraryPath("  "));
+                Assert.False(f.TryApplyLibraryPath(System.IO.Path.Combine(dir, "missing.xml")));   // V-60
+                Assert.False(f.TryApplyLibraryPath(broken));                                        // V-64
+                Assert.False(f.TryApplyLibraryPath(@"C:\cfg\LIB.xml"));                             // 即当前库
+                Assert.Empty(applied);
+
+                // 有未保存修改：取消则不切换，修改保留
+                f.Model.Edit("10000000-0000-0000-0000-000000000001", d => d.ElevationStep = 3.0);
+                f.UnsavedClosePrompt = () => DialogResult.Cancel;
+                Assert.False(f.TryApplyLibraryPath(subset));
+                Assert.True(f.Model.HasUnsaved);
+                Assert.Empty(applied);
+                Assert.False(closed);
+
+                // 放弃修改后采用：宿主收到路径，管理器关闭以便按新库重新打开
+                f.UnsavedClosePrompt = () => DialogResult.No;
+                Assert.True(f.TryApplyLibraryPath(subset));
+                Assert.Equal(new[] { subset }, applied);
+                Assert.Equal(subset, f.AppliedLibraryPath);
+                Assert.True(closed);
+            }
+
+            // 宿主未能采用（如变量被锁定）：显示原因，管理器保持打开
+            using (var f = new ManagerForm(SampleLib(), applyLibraryPath: p => "配置变量被锁定"))
+            {
+                bool closed = false;
+                f.FormClosed += (s, e) => closed = true;
+                Assert.NotEqual(IntPtr.Zero, f.Handle);
+                Assert.False(f.TryApplyLibraryPath(subset));
+                Assert.Null(f.AppliedLibraryPath);
+                Assert.False(closed);
+            }
+        }
+        finally { System.IO.Directory.Delete(dir, true); }
     }
 }

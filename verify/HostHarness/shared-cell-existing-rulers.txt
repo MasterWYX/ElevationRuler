@@ -1,0 +1,58 @@
+# Default-1 after rulers were added to GCD. Keep shared-cell.txt for the earlier drawing.
+# This revision has one effective axis, so selection advances straight to S4.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+keyin MODEL ACTIVE Default-1
+wait 4000
+assert-model Default-1 3d
+assert-on-layer gcd SharedCellInstance 486
+assert-on-layer gcd Tag 486
+assert-on-layer gcd Text 39
+assert-on-layer gcd Shape 26
+assert-on-layer gcd Line 47
+ruler-count
+keyin ELEVSCALE LINE
+wait 1500
+combo 按图层
+wait 1500
+combo 整组取小坐标端
+wait 600
+np-set KeepOriginal 0
+pick-layer gcd
+wait 2500
+state
+assert-candidates 982
+assert-geometryless 975
+reset
+wait 1200
+assert-stage S4
+frames 2
+reset
+wait 600
+assert-stage SEL
+click-geometryless V-24b
+assert-excluded 1
+reset
+wait 1000
+assert-stage S4
+frames 2
+dp 0 0 0
+wait 1500
+state
+assert-stage S5
+frames 2
+dp 0 0 0
+wait 2500
+state
+assert-tool LineToRulerTool
+assert-stage SEL
+assert-created 4
+assert-on-layer gcd SharedCellInstance 486
+assert-on-layer gcd Tag 486
+assert-on-layer gcd Text 39
+assert-on-layer gcd Shape 26
+assert-on-layer gcd Line 43
+rulers
+keyin CHOOSE ELEMENT
+wait 500
+assert-exited

@@ -1,0 +1,71 @@
+# Civil rule classification in a dedicated 3D model of the drawing copy.
+# In a 3D model ordinary lines and ordinary chains carry ReadOnly*_Presentation classes
+# although they have no rule; they must not be classified as Civil.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+mkmodel ERCivil3D 3d
+keyin MODEL ACTIVE ERCivil3D
+wait 4000
+assert-model ERCivil3D 3d
+window 19990 19990 20095 20035
+civilmark
+# A, B) ordinary lines
+line 20000 20000 0 20000 20010 0
+line 20015 20000 0 20015 20010 0
+# C) civil line, rule kept
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20005 20000 0
+wait 600
+dp 20005 20010 0
+wait 1000
+reset
+wait 600
+# D) civil line, rule removed below
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20010 20000 0
+wait 600
+dp 20010 20010 0
+wait 1000
+reset
+wait 600
+assert-civil 20000 20005 false
+assert-civil 20015 20005 false
+assert-civil 20005 20005 true
+assert-civil 20010 20005 true
+keyin GEOMETRY ELEMENT RULES REMOVE
+wait 2000
+dp 20010 20005 0
+wait 1000
+dp 20022 20005 0
+wait 1000
+reset
+wait 600
+assert-civil 20010 20005 false
+assert-civil 20005 20005 true
+# E) ordinary MicroStation chain
+chain 20030 20000 20030 20010 20040 20010
+assert-civil 20035 20005 false
+# F) civil complex element by PI: the complex itself has no rule class
+civilmark
+keyin GEOMETRY COMPLEX CREATE BYPI
+wait 2500
+dp 20050 20000 0
+wait 800
+dp 20050 20010 0
+wait 800
+dp 20060 20010 0
+wait 800
+reset
+wait 1200
+dp 20090 20030 0
+wait 1200
+reset
+wait 800
+assert-civil-type ComplexString true
+civil-at 20000 20005
+civil-at 20005 20005
+civil-at 20010 20005
+civil-at 20035 20005
+civil-at 20055 20005

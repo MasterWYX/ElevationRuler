@@ -1,0 +1,146 @@
+# MARK-01 / CL-01：手选和范围带入标尺均显示中心线，仅完整预览示例除外。
+# 标尺：定义 A 三条（x=10000、10003、10006），定义 B 一条（x=10009）。
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1000
+mkruler A 10000 10000 10005
+mkruler A 10003 10000 10004
+mkruler A 10006 10001 10004
+mkruler B 10009 10000 10004
+window 9996 9997 10013 10009
+keyin CHOOSE NONE
+assert-centerline 5 2 3
+# ---- Tool 6 删除 ----
+keyin ELEVSCALE DELETE
+wait 600
+combo 选择集对应的标尺样式
+wait 300
+frames 2
+assert-layer _scopeMarks 0
+dp 10000 10002.5 0
+wait 400
+frames 2
+state
+assert-layer _frames 1 7 2 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+screen-if-front %OUT%\t6-style.png
+combo 选择集
+wait 300
+frames 2
+assert-layer _frames 1 7 2 2
+assert-layer _scopeMarks 1 5 2 3 10000,10000,10000,10005
+combo 所有高程标尺
+wait 300
+frames 2
+assert-layer _scopeMarks 4+ 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004 10009,10000,10009,10004
+reset
+wait 400
+assert-exited
+# ---- Tool 8 打散 ----
+keyin ELEVSCALE EXPLODE
+wait 600
+combo 选择集对应的标尺样式
+wait 300
+dp 10009 10002 0
+wait 400
+frames 2
+assert-layer _frames 1 7 2 2
+assert-layer _scopeMarks 1 5 2 3 10009,10000,10009,10004
+dp 10003 10002 0
+wait 400
+frames 2
+assert-layer _frames 2 7 2 2
+assert-layer _scopeMarks 4 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004 10009,10000,10009,10004
+keyin CHOOSE ELEMENT
+wait 400
+assert-exited
+# ---- Tool 5 同步 ----
+keyin ELEVSCALE SYNC
+wait 600
+combo 选择集对应的标尺样式
+wait 300
+dp 10006 10002.5 0
+wait 400
+frames 2
+assert-layer _frames 1 7 2 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+combo 所有高程标尺
+wait 300
+frames 2
+assert-layer _scopeMarks 4+ 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004 10009,10000,10009,10004
+keyin CHOOSE ELEMENT
+wait 400
+assert-exited
+# ---- Tool 4 缩短/延长：选择集对应的标尺样式 ----
+keyin ELEVSCALE EDIT se
+wait 800
+combo 选择集对应的标尺样式
+wait 300
+dp 10000 10002.5 0
+wait 400
+frames 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+reset
+wait 400
+state
+# 数值未确定：仍在原位
+frames 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+# 增量 +2 并锁定：画在执行后的位置
+np-set NumericValue 2
+np-set IsNumericLocked 1
+frames 2
+assert-layer _scopeMarks 2 5 2 3 10003,10000,10003,10006 10006,10001,10006,10006
+screen-if-front %OUT%\t4-resize.png
+# 数值改为 -1：随数值变化
+np-set NumericValue -1
+frames 2
+assert-layer _scopeMarks 2 5 2 3 10003,10000,10003,10003 10006,10001,10006,10003
+# 固定长度 2：各标尺按自身计算
+np-set LengthMode 1
+np-set NumericValue 2
+frames 2
+assert-layer _scopeMarks 2 5 2 3 10003,10000,10003,10002 10006,10001,10006,10003
+keyin CHOOSE ELEMENT
+wait 400
+assert-exited
+# ---- Tool 4 仅标注奇数高程：选择集对应的标尺样式 ----
+keyin ELEVSCALE EDIT od
+wait 800
+combo 选择集对应的标尺样式
+wait 300
+dp 10003 10002 0
+wait 400
+frames 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+combo 选择集
+wait 300
+frames 2
+assert-layer _scopeMarks 1 5 2 3 10003,10000,10003,10004
+keyin CHOOSE ELEMENT
+wait 400
+assert-exited
+# ---- Tool 2 整组基准：S4 基准十字 3 号色；S5 非代表线元在将生成标尺的位置画中心线（含偏移 1 m）----
+line 10020 10000 0 10020 10006 0
+line 10023 10002 0 10023 10008 0
+line 10026 10001 0 10026 10005 0
+window 10016 9997 10032 10011
+keyin ELEVSCALE LINE
+wait 1000
+drag 10018 9999 0 10028 10009 0
+wait 500
+reset
+wait 500
+state
+frames 2
+assert-layer _crosses 2 3 0 10
+np-set Offset 1
+dp 10030 10010 0
+wait 600
+state
+frames 2
+layer _followers
+assert-layer _followers 2 5 2 3 10024,10002,10024,10008 10027,10001,10027,10005
+screen-if-front %OUT%\t2-group.png
+keyin CHOOSE ELEMENT
+wait 400
+assert-exited

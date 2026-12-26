@@ -1,0 +1,7 @@
+# Preserve the supplied files and evidence byte-for-byte across Git clients.
+docs/*_V1.4.3.html -text
+docs/*_V1.4.3.csv -text
+docs/*_V1.4.3.md -text
+docs/*.docx binary
+docs/*.xlsx binary
+verify/evidence/** -text

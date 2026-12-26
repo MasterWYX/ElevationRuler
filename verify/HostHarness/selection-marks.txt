@@ -1,0 +1,78 @@
+# Manual selection is a participating scope, not an exemption from centerlines.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1000
+mkmodel ERMarks2D 2d
+keyin MODEL ACTIVE ERMarks2D
+wait 4000
+assert-model ERMarks2D 2d
+mkruler A 10000 10000 10005
+mkruler A 10003 10000 10004
+mkruler A 10006 10001 10004
+window 9996 9997 10013 10009
+keyin CHOOSE NONE
+keyin ELEVSCALE EDIT se
+wait 700
+combo 选择集
+dp 10000 10002.5 0
+wait 400
+dp 10003 10002 0
+wait 400
+frames 2
+assert-layer _frames 2 7 2 2
+assert-layer _scopeMarks 2 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004
+reset
+wait 400
+dp 10000 10004.9 0
+wait 400
+np-set NumericValue 2
+np-set IsNumericLocked 1
+move 10000 10007 0
+wait 600
+assert-stage S3
+assert-layer _scopeMarks 1 5 2 3 10003,10000,10003,10006
+keyin ELEVSCALE EDIT od
+wait 700
+combo 选择集
+dp 10000 10002.5 0
+wait 400
+frames 2
+assert-layer _scopeMarks 1 5 2 3 10000,10000,10000,10005
+keyin ELEVSCALE EDIT in
+wait 700
+combo 选择集
+dp 10000 10002.5 0
+wait 400
+frames 2
+assert-layer _scopeMarks 1 5 2 3 10000,10000,10000,10005
+combo 选择集对应的标尺样式
+wait 400
+frames 2
+assert-layer _scopeMarks 3 5 2 3 10000,10000,10000,10005 10003,10000,10003,10004 10006,10001,10006,10004
+keyin ELEVSCALE EDIT cp
+wait 700
+dp 10000 10002.5 0
+wait 400
+frames 2
+assert-layer _scopeMarks 1 5 2 3 10000,10000,10000,10005
+keyin ELEVSCALE EDIT br
+wait 700
+dp 10000 10002.5 0
+wait 400
+assert-stage S2
+move 10000 10003 0
+wait 600
+assert-layer _scopeMarks 1 5 2 3 10000,10000,10000,10005
+keyin ELEVSCALE EDIT np
+wait 700
+dp 10000 10002.5 0
+wait 400
+frames 2
+assert-layer _scopeMarks 1 5 2 3 10000,10000,10000,10005
+number 基准高程(m) 2
+wait 400
+frames 2
+assert-layer _scopeMarks 0
+keyin CHOOSE ELEMENT
+wait 400
+assert-exited
+rulers

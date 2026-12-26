@@ -74,7 +74,10 @@ namespace ElevationScale.Core.Library
             return lib;
         }
 
-        /// <summary>严格模式：根节点、5 个固定分类各一个且无多余分类；定义参数可解析；同库 ID 不重复（EL-06）。</summary>
+        /// <summary>
+        /// 严格模式：根节点正确；分类只能是 5 个固定分类且不重复；定义参数可解析；同库 ID 不重复（EL-06）。
+        /// 缺少的固定分类视为空分类（按分类或单个定义导出的文件即如此），保存时补齐为完整结构。
+        /// </summary>
         public static List<RulerDefinition> ParseDocument(XDocument doc, bool strictStructure)
         {
             var root = doc.Root;
@@ -83,7 +86,7 @@ namespace ElevationScale.Core.Library
             if (strictStructure)
             {
                 var names = cats.Select(c => (string)c.Attribute("name")).ToList();
-                if (names.Count != 5 || !CategoryNames.All(n => names.Count(x => x == n) == 1))
+                if (names.Any(n => !CategoryNames.Contains(n)) || names.Distinct().Count() != names.Count)
                     throw new FormatException("固定分类结构损坏");
             }
             var defs = new List<RulerDefinition>(); var ids = new HashSet<string>();

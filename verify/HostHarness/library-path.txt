@@ -1,0 +1,38 @@
+# T1-17 / TECH-23: a library chosen in the manager takes effect at once, is used by
+# every tool, and is written to the user configuration file. A file exported by
+# category (one category only) is a valid library; an unparsable file is refused.
+# The host cannot relocate its user configuration file, so the plugin's write is
+# redirected to a staged file first; the script aborts if that is not possible.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+usercfg-redirect %OUT%\ERTest.ucf
+mklib %OUT%\ERTestLib
+cfg-set CIMROADS_ELEVATION_SCALEBAR_DEFFILE %OUT%\ERTestLib\full.xml
+assert-library %OUT%\ERTestLib\full.xml 2
+keyin ELEVSCALE MANAGER
+wait 1500
+assert-manager-library %OUT%\ERTestLib\full.xml 2
+manager-apply %OUT%\ERTestLib\broken.xml false
+manager-apply %OUT%\ERTestLib\full.xml false
+assert-library %OUT%\ERTestLib\full.xml 2
+manager-apply %OUT%\ERTestLib\subset.xml true
+wait 1500
+assert-manager-library %OUT%\ERTestLib\subset.xml 1
+assert-library %OUT%\ERTestLib\subset.xml 1
+assert-usercfg CIMROADS_ELEVATION_SCALEBAR_DEFFILE %OUT%\ERTestLib\subset.xml
+close-manager
+wait 600
+keyin ELEVSCALE DRAW
+wait 1200
+assert-tool DrawRulerTool
+keyin CHOOSE ELEMENT
+wait 600
+assert-exited
+keyin ELEVSCALE MANAGER
+wait 1500
+manager-apply %OUT%\ERTestLib\full.xml true
+wait 1500
+assert-manager-library %OUT%\ERTestLib\full.xml 2
+assert-usercfg CIMROADS_ELEVATION_SCALEBAR_DEFFILE %OUT%\ERTestLib\full.xml
+close-manager
+wait 600

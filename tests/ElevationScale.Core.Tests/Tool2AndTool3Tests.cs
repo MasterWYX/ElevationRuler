@@ -59,6 +59,66 @@ public class Tool2AndTool3Tests
         Assert.Equal("S4", t2.Stage);
     }
 
+    [Theory]
+    [InlineData(0.00001)]
+    [InlineData(0.0)]
+    public void MarkerDedupMatchesOrderedThreeDimensionalDistance(double tolerance)
+    {
+        var ctrl = new Tool2Controller(new FakeHost()) { BaseMode = BaseMode.MinPerLine };
+        var lines = Enumerable.Range(0, 160).Select(i =>
+        {
+            double x = (i / 5 - 16) * 0.1 + (i % 5 - 2) * 0.000007;
+            double z = i % 3 * 0.000003;
+            return MakeLine(i + 1, new[] { x, 0.0, z }, new[] { x, 2.0, z });
+        }).ToList();
+        lines.Add(MakeLine(161, lines[0].StartPt, lines[0].EndPt));
+        lines.Reverse();
+        ctrl.Start(ConvertModeKind.BySelection, Models(), lines);
+        var expected = new List<double[]>();
+        foreach (var line in Tool2Controller.SortByF07(lines))
+        {
+            var point = line.StartPt;
+            if (!expected.Any(p => System.Math.Sqrt(p.Zip(point, (x, y) => (x - y) * (x - y)).Sum()) <= tolerance))
+                expected.Add(point);
+        }
+        var actual = ctrl.GetBaseCrossMarkerPoints("Default", tolerance);
+        Assert.Equal(expected.Count, actual.Count);
+        for (int i = 0; i < actual.Count; i++) Assert.Equal(expected[i], actual[i]);
+    }
+
+    [Fact]
+    public void F07UsesAllPartsStableTiesAndNoStaleGeometry()
+    {
+        var a = MakeLine(2, new[] { 1.0, 3, 4 }, new[] { 2.0, 4, 5 });
+        var b = MakeLine(1, new[] { 0.0, 2, 3 }, new[] { 1.0, 3, 4 });
+        a.SubElements.Add(new List<double[]> { new[] { -1.0, 1, 7 }, new[] { 3.0, 5, -3 } });
+        var missing = new LineCandidate { SubElements = null };
+        Assert.Equal(new[] { -1.0, 1, -3 }, a.RangeLow);
+        Assert.Equal(new[] { a, b, missing }, Tool2Controller.SortByF07(new[] { missing, b, a }));
+        a.SubElements.RemoveAt(1);
+        Assert.Equal(new[] { b, a }, Tool2Controller.SortByF07(new[] { a, b }));
+        var twin = MakeLine(1, b.StartPt, b.EndPt);
+        twin.AttachmentPathKey = null;
+        Assert.True(twin.SameIdentity(b));
+        Assert.Equal(new[] { twin, b }, Tool2Controller.SortByF07(new[] { twin, b }));
+        twin.ClipSegmentIndex = 1;
+        Assert.False(twin.SameIdentity(b));
+    }
+
+    [Fact]
+    public void LayerRefreshDeduplicatesNewSnapshotsWithoutLosingAttachmentIdentity()
+    {
+        var ctrl = new Tool2Controller(new FakeHost()) { SelectedLayer = "Road" };
+        var models = Models();
+        ctrl.ModelSelection.Initialize(models, "Default");
+        var line = MakeLine(1, new[] { 0.0, 0, 0 }, new[] { 0.0, 2, 0 });
+        var reference = MakeLine(1, line.StartPt, line.EndPt);
+        reference.AttachmentPathKey = "1";
+        ctrl.Start(ConvertModeKind.ByLayer, models, new[] { line });
+        ctrl.RefreshAfterDisplayChange(models, new[] { line, reference, reference });
+        Assert.Equal(new[] { line, reference }, ctrl.Candidates);
+    }
+
     [Fact]
     public void ByLayerUsesActiveLayerUntilOneIsChosen()
     {
@@ -75,6 +135,84 @@ public class Tool2AndTool3Tests
         t2.Start(ConvertModeKind.ByLayer, models, new[] { line });
         Assert.Empty(t2.Candidates);
         Assert.Contains(Messages.Format("V-06"), host.StatusLog);
+    }
+
+    /// <summary>
+    /// 2026-12-26 两次宿主崩溃的回归：按图层纳入的不支持类型（共享单元、圆弧、文字等）没有直线几何，
+    /// 右键完成选择（整组基准）与再次点击该对象（人工排除）都曾因读取其端点抛出未处理异常。
+    /// </summary>
+    [Fact]
+    public void T2_CandidatesWithoutLinearGeometry_NeverHaveTheirEndpointsRead()
+    {
+        var host = new FakeHost { ActiveModel = "Default" };
+        var models = Models();
+        LineCandidate Cell(long id) => new LineCandidate
+        {
+            TargetModel = "Default", TargetModelId = 1, SourceElementId = id, LayerName = "Road",
+            IsSupportedType = false, SubElements = new List<List<double[]>>(),
+        };
+        foreach (var mode in new[] { BaseMode.MinGroup, BaseMode.MaxGroup, BaseMode.MinPerLine })
+        {
+            var t2 = new Tool2Controller(host) { Definition = Def1(), BaseMode = mode, SelectedLayer = "Road" };
+            t2.ModelSelection.Initialize(models, "Default");
+            var cell = Cell(7);
+            var line = MakeLine(1, new[] { 0.0, 2.0, 0 }, new[] { 0.0, 8.0, 0 });
+            var oblique = MakeLine(3, new[] { 5.0, -5.0, 0 }, new[] { 8.0, 1.0, 0 });   // 无效但有几何：仍参与整组基准
+            t2.Start(ConvertModeKind.ByLayer, models, new[] { cell, line, oblique });   // 无几何者排在最前
+            Assert.Equal(3, t2.Candidates.Count);
+            Assert.False(cell.HasEndpoints);
+            Assert.Equal("V-21-1", cell.RejectCode);
+
+            // 右键完成选择：17:55 的崩溃点
+            Assert.False(t2.FinishSelection(models));
+            Assert.Equal("S4", t2.Stage);
+            bool group = mode != BaseMode.MinPerLine;
+            if (group)
+            {
+                Assert.Equal(mode == BaseMode.MinGroup ? -5.0 : 8.0, t2.ComputeGroupBase("Default").Value, 9);
+                Assert.Single(t2.GetBaseCrossMarkerPoints("Default"));
+            }
+            else Assert.Single(t2.GetBaseCrossMarkerPoints("Default"));   // 逐线：仅有效线元
+
+            // 回到选择阶段，再次点击已在候选集中的无几何对象：17:59 的崩溃点
+            Assert.False(t2.HandleRightReset(models));
+            Assert.Equal("SEL", t2.Stage);
+            Assert.Equal("V-24b", t2.ClickLineInSelectionStage(Cell(7), models));
+            Assert.True(cell.ManuallyExcluded);
+
+            // 显示状态刷新时同一对象重新出现：仍按人工排除处理，不读取端点
+            t2.RefreshAfterDisplayChange(models, new[] { Cell(7), Cell(8) });
+            Assert.Equal(4, t2.Candidates.Count);
+            Assert.False(t2.Candidates.Single(c => c.SourceElementId == 8).ManuallyExcluded);
+            Assert.False(t2.FinishSelection(models));
+            Assert.Equal("S4", t2.Stage);
+            Assert.True(t2.ConfirmBaseElevationToPreview(models));
+            Assert.Equal(line, t2.GetPreviewCandidates("Default").Single());
+        }
+
+        // 候选集中只有无几何对象：整组基准无值，不进入基准阶段，也不抛异常
+        var only = new Tool2Controller(host) { Definition = Def1(), BaseMode = BaseMode.MinGroup, SelectedLayer = "Road" };
+        only.ModelSelection.Initialize(models, "Default");
+        only.Start(ConvertModeKind.ByLayer, models, new[] { Cell(7) });
+        Assert.False(only.FinishSelection(models));
+        Assert.Equal("SEL", only.Stage);
+        Assert.Null(only.ComputeGroupBase("Default"));
+        Assert.Empty(Tool2Controller.SortByF07(new[] { Cell(7) }).First().SubElements);
+
+        // 图层上同时有 X、Y 两个方向的线元：先进入轴向确认，确认轴向时计算整组基准——18:17 的崩溃点
+        var axis = new Tool2Controller(host) { Definition = Def1(), BaseMode = BaseMode.MinGroup, SelectedLayer = "Road" };
+        axis.ModelSelection.Initialize(models, "Default");
+        axis.Start(ConvertModeKind.ByLayer, models, new[]
+        {
+            Cell(7), MakeLine(1, new[] { 0.0, 2.0, 0 }, new[] { 0.0, 8.0, 0 }), MakeLine(2, new[] { 1.0, 0.0, 0 }, new[] { 6.0, 0.0, 0 }),
+        });
+        Assert.False(axis.FinishSelection(models));
+        Assert.Equal("AXIS", axis.Stage);
+        axis.CycleAxisOption(1);
+        Assert.True(axis.ConfirmAxisFromMenu(models));
+        Assert.Equal("S4", axis.Stage);
+        Assert.Equal(Axis.Y, axis.LockedAxis);
+        Assert.Equal(0.0, axis.ComputeGroupBase("Default").Value, 9);   // 含另一方向的线元（无效未排除），不含无几何对象
     }
 
     [Fact]
@@ -240,5 +378,137 @@ public class Tool2AndTool3Tests
         Assert.Equal("Z", t3.AxisMode);
         t3.SetAxisMode(t3.AxisMode, is3D: false);
         Assert.Equal("Y", t3.AxisMode);
+    }
+
+    [Fact]
+    public void TC_T2_BySelectionLayers_ExpandsOnClickBoxStartAndModelToggle()
+    {
+        var host = new FakeHost { ActiveModel = "Default" };
+        var models = new List<ModelDescriptor>
+        {
+            new ModelDescriptor { InternalId = 1, DisplayIndex = 1, Name = "Default", Kind = DgnModelKind.Design, Is3D = true },
+            new ModelDescriptor { InternalId = 2, DisplayIndex = 2, Name = "Model2", Kind = DgnModelKind.Design, Is3D = true },
+        };
+
+        LineCandidate MakeLine(string model, int mid, long id, string layer, double x) => new LineCandidate
+        {
+            TargetModel = model,
+            TargetModelId = mid,
+            SourceIdentityKey = $"F|{model}|{id}",
+            SourceElementId = id,
+            LayerName = layer,
+            IsSupportedType = true,
+            SubElements = new List<List<double[]>> { new List<double[]> { new[] { x, 0.0, 0.0 }, new[] { x, 5.0, 0.0 } } },
+        };
+
+        var allPool = new[]
+        {
+            MakeLine("Default", 1, 101, "L_RulerSrc", 0),
+            MakeLine("Default", 1, 102, "L_RulerSrc", 2),
+            MakeLine("Default", 1, 103, "L_Other", 4),
+            MakeLine("Model2", 2, 201, "L_RulerSrc", 6),
+        };
+
+        var t2 = new Tool2Controller(host) { Definition = Def1() };
+        t2.ModelSelection.Initialize(models, "Default");
+        t2.LayerLinesCollector = (ms, layers) =>
+        {
+            var eff = new HashSet<string>(t2.EffectiveTargetModels(ms));
+            var ls = new HashSet<string>(layers, System.StringComparer.OrdinalIgnoreCase);
+            return allPool.Where(p => eff.Contains(p.TargetModel) && ls.Contains(p.LayerName))
+                          .Select(p => MakeLine(p.TargetModel, p.TargetModelId, p.SourceElementId, p.LayerName, p.StartPt[0]));
+        };
+
+        // 无预选启动“选择集对应的图层”，在 SEL 点选 101 → 同图层 101、102 全部自动加入，L_Other 不加入
+        t2.Start(ConvertModeKind.BySelectionLayers, models, null);
+        Assert.Empty(t2.Candidates);
+        Assert.Equal("V-24a", t2.ClickLineInSelectionStage(MakeLine("Default", 1, 101, "L_RulerSrc", 0), models));
+        Assert.Equal(2, t2.Candidates.Count(c => c.IsActiveCandidate));
+        Assert.Contains("L_RulerSrc", t2.SelectionModeLayers);
+
+        // 再次点击已加入的 102 → 仅排除该单条线元（V-10b）
+        Assert.Equal("V-24b", t2.ClickLineInSelectionStage(MakeLine("Default", 1, 102, "L_RulerSrc", 2), models));
+        Assert.Single(t2.Candidates, c => c.IsActiveCandidate);
+
+        // 勾选 Model2 后刷新 → 自动补收 Model2 同图层 201；取消勾选 Model2 → 自动移除 201
+        t2.ModelSelection.SetChecked(models, 2, true);
+        t2.RefreshAfterDisplayChange(models, t2.LayerLinesCollector(models, t2.SelectionModeLayers));
+        Assert.Equal(2, t2.Candidates.Count(c => c.IsActiveCandidate)); // Default:101 + Model2:201（102 保持人工排除）
+
+        t2.ModelSelection.SetChecked(models, 2, false);
+        t2.RefreshAfterDisplayChange(models, t2.LayerLinesCollector(models, t2.SelectionModeLayers));
+        Assert.Single(t2.Candidates, c => c.IsActiveCandidate);
+    }
+
+    // MARK-01 / T2-PREV-06：整组基准只完整预览代表线元，其余有效线元画逻辑中心线；逐线模式全部完整预览
+    [Fact]
+    public void MARK_01_T2_GroupMode_FollowersAreValidLinesOtherThanRepresentative()
+    {
+        var host = new FakeHost { ActiveModel = "Default" };
+        var t2 = new Tool2Controller(host) { Definition = Def1(), BaseMode = BaseMode.MinGroup, SelectedLayer = "Road" };
+        var models = Models();
+        t2.ModelSelection.Initialize(models, "Default");
+        var a = MakeLine(1, new[] { 0.0, 2.0, 0 }, new[] { 0.0, 8.0, 0 });
+        var b = MakeLine(2, new[] { 2.0, 4.0, 0 }, new[] { 2.0, 10.0, 0 });
+        var c = MakeLine(3, new[] { 4.0, 1.0, 0 }, new[] { 4.0, 6.0, 0 });
+        var invalid = MakeLine(4, new[] { 6.0, 0.0, 0 }, new[] { 9.0, 4.0, 0 });   // 斜线：无效但未排除，不生成标尺
+        t2.Start(ConvertModeKind.ByLayer, models, new[] { a, b, c, invalid });
+        Assert.False(t2.FinishSelection(models));
+        Assert.True(t2.ConfirmBaseElevationToPreview(models));
+        Assert.Equal("S5", t2.Stage);
+
+        var representative = Assert.Single(t2.GetPreviewCandidates("Default"));
+        var followers = t2.GetGroupFollowerCandidates("Default");
+        Assert.Equal(2, followers.Count);
+        Assert.DoesNotContain(representative, followers);
+        Assert.DoesNotContain(invalid, followers);
+        Assert.Empty(t2.GetGroupFollowerCandidates("ModelB"));
+
+        t2.BaseMode = BaseMode.MinPerLine;
+        Assert.Equal(3, t2.GetPreviewCandidates("Default").Count);
+        Assert.Empty(t2.GetGroupFollowerCandidates("Default"));
+    }
+    // CIVIL-01 / T2-EXEC-06-A：带土木规则的 Civil 线元在取消“保留原始图元”时仍保留
+    [Fact]
+    public void T2_EXEC_06_CivilRuledLineIsKept_WhenKeepOriginalUnchecked()
+    {
+        var host = new FakeHost { ActiveModel = "Default" };
+        var t2 = new Tool2Controller(host) { Definition = Def1(), SelectedLayer = "Road", KeepOriginal = false };
+        var models = Models();
+        t2.ModelSelection.Initialize(models, "Default");
+
+        // 同一图层的两条本地线元：601 带土木规则（Civil），602 为普通线元
+        var civil = MakeLine(601, new[] { 0.0, 0, 0 }, new[] { 0.0, 5, 0 });
+        civil.IsCivil = true;
+        var plain = MakeLine(602, new[] { 3.0, 0, 0 }, new[] { 3.0, 5, 0 });
+        t2.Start(ConvertModeKind.ByLayer, models, new[] { civil, plain });
+        t2.FinishSelection(models);
+        Assert.True(t2.ConfirmBaseElevationToPreview(models));
+
+        var deleted = new List<long>();
+        var rep = t2.Execute(models, (m, id) => deleted.Add(id));
+
+        Assert.Equal(2, rep.Success);            // 两条线元都生成标尺
+        Assert.Equal(new long[] { 602 }, deleted); // 仅删除普通线元，Civil 线元保留
+        Assert.Equal(0, rep.Degraded);           // 按规则保留不计降级
+    }
+
+    [Fact]
+    public void T2_EXEC_06_AnyCivilSiblingProtectsTheSource()
+    {
+        var host = new FakeHost { ActiveModel = "Default" };
+        var t2 = new Tool2Controller(host) { Definition = Def1(), SelectedLayer = "Road", KeepOriginal = false };
+        var models = Models();
+        t2.ModelSelection.Initialize(models, "Default");
+        var first = MakeLine(601, new[] { 0.0, 0, 0 }, new[] { 0.0, 5, 0 });
+        var sibling = MakeLine(601, new[] { 0.0, 6, 0 }, new[] { 0.0, 10, 0 });
+        sibling.ClipSegmentIndex = 1;
+        sibling.IsCivil = true;
+        t2.Start(ConvertModeKind.ByLayer, models, new[] { first, sibling });
+        t2.FinishSelection(models);
+        Assert.True(t2.ConfirmBaseElevationToPreview(models));
+        var deleted = new List<long>();
+        Assert.Equal(2, t2.Execute(models, (m, id) => deleted.Add(id)).Success);
+        Assert.Empty(deleted);
     }
 }

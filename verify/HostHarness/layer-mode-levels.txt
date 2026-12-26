@@ -1,0 +1,38 @@
+# Tool 2: switching from selection mode to layer mode must not crash on drawings
+# whose elements reference levels that are missing from the level cache.
+# Run on a copy of the drawing that crashed (model with invalid level handles).
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+keyin MODEL ACTIVE 三河口
+wait 4000
+level-scan
+keyin ELEVSCALE LINE
+wait 1200
+assert-tool LineToRulerTool
+combo 按选择集
+wait 600
+combo 按图层
+wait 2000
+assert-tool LineToRulerTool
+assert-layers 1
+state
+combo 选择集对应的图层
+wait 1500
+assert-tool LineToRulerTool
+combo 按图层
+wait 1500
+assert-tool LineToRulerTool
+# Box and point selection read levels through two other code paths. The level of every
+# element in the model (cell headers included) is looked up before the box test is applied.
+combo 按选择集
+wait 800
+drag 504200 3690600 0 504300 3690800 0
+wait 1500
+assert-tool LineToRulerTool
+assert-candidates 1
+dp 504243 3690780 0
+wait 800
+assert-tool LineToRulerTool
+keyin CHOOSE ELEMENT
+wait 500
+assert-exited

@@ -65,16 +65,22 @@ namespace ElevationScale.Core.Tools
             return new EditResult { Outcome = EditOutcome.Success, Result = n };
         }
 
-        /// <summary>T4-NP-02：E0 / K 变化按 F-01 重建；偏移变化整条沿 F-05 平移 (d新 − d旧)，基准坐标、长度不变。</summary>
-        public static EditResult NonConstruct(RulerInstance r, double e0, double k, double offset)
+        /// <summary>
+        /// T4-NP-02：以小坐标端为基准编辑。smallEndElevation 为标尺小坐标端的高程；参数有变化时基准坐标改记为小坐标端坐标，
+        /// 因此修改 K 时小坐标端高程保持不变。偏移变化整条沿 F-05 平移 (d新 − d旧)，长度不变。
+        /// </summary>
+        public static EditResult NonConstruct(RulerInstance r, double smallEndElevation, double k, double offset)
         {
             if (k <= 0 || double.IsNaN(k)) return EditResult.Skip("V-42");
-            if (e0 == r.E0 && k == r.K && offset == r.Offset) return new EditResult { Outcome = EditOutcome.NoChange, MessageId = "V-183" };
-            var n = r.Clone(); n.E0 = e0; n.K = k;
+            if (smallEndElevation == SmallEndElevation(r) && k == r.K && offset == r.Offset) return new EditResult { Outcome = EditOutcome.NoChange, MessageId = "V-183" };
+            var n = r.Clone(); n.C0 = r.CMin; n.E0 = smallEndElevation; n.K = k;
             var dn = AxisFrame.Right(r.Axis); double dd = offset - r.Offset;
             n.Start = RulerFactory.Add(r.Start, dn, dd); n.End = RulerFactory.Add(r.End, dn, dd); n.Offset = offset;
             return new EditResult { Outcome = EditOutcome.Success, Result = n, MessageId = "V-182" };
         }
+
+        /// <summary>标尺小坐标端当前的高程（F-01）。</summary>
+        public static double SmallEndElevation(RulerInstance r) => Formulas.Elevation(r.CMin, r.C0, r.E0, r.K);
 
         /// <summary>T4-CP-04 / 05 / 07：不入库 → 改快照并置“含未入库修改”；入库 → 指向新定义并清除标记（XML 由 TX-04 协调）。</summary>
         public static EditResult Construct(RulerInstance r, RulerDefinition edited, bool toLibrary, string newDefinitionId)

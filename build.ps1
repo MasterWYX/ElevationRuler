@@ -1,5 +1,5 @@
 param(
-    [string[]]$Hosts = @('ORD2026', 'ORDCN2025', 'MS2026'),
+    [string[]]$Hosts = @('ORDCN2025'),
     [switch]$SkipTests
 )
 $ErrorActionPreference = 'Stop'
@@ -25,7 +25,8 @@ foreach ($h in $Hosts) {
     dotnet build $project -c Release -nologo "-p:HostFlavor=$h" "-p:IntermediateOutputPath=obj\$h\Release\"
     if ($LASTEXITCODE) { throw "Build failed for $h." }
     $bin = Join-Path $root "src\ElevationScale.Ord\bin\$h\Release"
-    $dist = Join-Path $root "dist\$h"
+    $outputRoot = if ($h -eq 'ORDCN2025') { 'dist' } else { 'bin\compat' }
+    $dist = Join-Path $root "$outputRoot\$h"
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
     Get-ChildItem -LiteralPath $dist -Filter '*.locked.*.bak' -ErrorAction SilentlyContinue | ForEach-Object {
         Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue

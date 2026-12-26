@@ -49,22 +49,32 @@ namespace ElevationScale.Ord.Tools
             return total;
         }
 
+        /// <summary>
+        /// CIVIL-01：是否为 Civil 线元——图元上带有土木规则（Civil Rule）。
+        /// 判定只看规则数据，不看图层，也不看是否设置了特征定义；移除规则后的线元按普通线元处理。
+        /// 判定口径见 <see cref="Core.Tools.CivilRule"/>（二维、三维 Model 一致）。无法判定时按 Civil 处理并保留源元素。
+        /// </summary>
         public static bool IsCivilElement(Element el)
         {
             if (el == null) return false;
 #if HOST_ORD2026 || HOST_ORDCN2025
             try
             {
-                var mr = (DgnModelRef)el.DgnModel ?? el.DgnModelRef;
-                if (mr == null) throw new Core.Host.HostException("无法确定源 Model");
-                using (var con = new Bentley.CifNET.SDK.ConsensusConnection(mr))
+                var classes = new List<(string Schema, string Class)>();
+                using (var instances = Bentley.DgnPlatformNET.DgnEC.DgnECManager.Manager.GetElementProperties(
+                    el, Bentley.DgnPlatformNET.DgnEC.ECQueryProcessFlags.SearchAllClasses))
                 {
-                    return Bentley.CifNET.GeometryModel.SDK.FeaturizedModelEntity.CreateFromElement(con, el) != null;
+                    foreach (var instance in instances)
+                    {
+                        var cls = instance.ClassDefinition;
+                        classes.Add((cls.Schema.Name, cls.Name));
+                    }
                 }
+                return Core.Tools.CivilRule.HasRule(classes);
             }
             catch (Exception ex)
             {
-                OrdHost.Instance.Message($"无法判断 Civil 属性，保留源元素 {el.ElementId}：{ex.Message}");
+                OrdHost.Instance.Message($"无法判断 Civil 规则，保留源元素 {el.ElementId}：{ex.GetBaseException().Message}");
                 return true;
             }
 #else
@@ -82,6 +92,9 @@ namespace ElevationScale.Ord.Tools
             return false;
         }
 
+        internal static bool IsLinearType(MSElementType type) =>
+            type == MSElementType.Line || type == MSElementType.LineString || type == MSElementType.ComplexString;
+
         /// <summary>
         /// 13.2 / 13.6：提取 Line、LineString 或全部最小子图元均为 Line/LineString 的 ComplexChain 变换后顶点。
         /// 含圆弧、样条等非直线基元时 supported = false（V-21-1）。
@@ -94,12 +107,7 @@ namespace ElevationScale.Ord.Tools
         {
             supported = false;
             if (el == null || targetRootModel == null) return null;
-            if (el.ElementType != MSElementType.Line &&
-                el.ElementType != MSElementType.LineString &&
-                el.ElementType != MSElementType.ComplexString)
-            {
-                return null;
-            }
+            if (!IsLinearType(el.ElementType)) return null;
 
             var cv = CurvePathQuery.ElementToCurveVector(el);
             if (cv == null || cv.Count == 0) return null;
@@ -154,7 +162,7 @@ namespace ElevationScale.Ord.Tools
             return RulerElementBuilder.Meters(targetModel, q);
         }
 
-        public static OrthoInputItem ReadInputSnapshot(Element el, DgnModelRef rootModelRef, HashSet<long> members = null)
+        public static OrthoInputItem ReadInputSnapshot(Element el, DgnModelRef rootModelRef, HashSet<long> members = null, bool checkCivil = true)
         {
             if (el == null) return null;
             var activeModel = Session.Instance.GetActiveDgnModel();
@@ -186,7 +194,7 @@ namespace ElevationScale.Ord.Tools
                 IsRulerMember = RulerIndex.IsMember(el, members ?? RulerIndex.LocalMembers(el.DgnModel)),
                 IsFailedDiagnosticCell = IsFailedDiagnosticCell(el),
                 IsReference = isRef,
-                IsCivil = IsCivilElement(el),
+                IsCivil = checkCivil && IsCivilElement(el),
                 IsLocked = el.IsEffectivelyLocked(true, true),
                 SubElements = subs ?? new List<List<double[]>>(),
             };

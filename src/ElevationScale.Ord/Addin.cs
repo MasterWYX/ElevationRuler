@@ -181,7 +181,13 @@ namespace ElevationScale.Ord
                 templateExists: ElementTemplateService.Exists,
                 textStyleExists: HostTextStyleCatalog.Exists,
                 statusSink: OrdHost.Instance.Status,
-                messageSink: OrdHost.Instance.Message);
+                messageSink: OrdHost.Instance.Message,
+                applyLibraryPath: path =>
+                {
+                    var (error, warning) = LibraryProvider.ApplyUserPath(path);
+                    if (warning != null) OrdHost.Instance.Message(warning);
+                    return error;
+                });
 
             var filter = new ManagerMessageFilter(form, OrdHost.Instance.Status);
             _openManager = form;
@@ -194,8 +200,14 @@ namespace ElevationScale.Ord
                     Application.RemoveMessageFilter(_managerFilter);
                     _managerFilter = null;
                 }
+                string applied = form.AppliedLibraryPath;
                 form.Dispose();
                 _openManager = null;
+                if (applied == null) return;
+                // TECH-23：所选定义库已生效，按新库重新打开管理器。
+                Manager(null);
+                OrdHost.Instance.Status("已切换高程标尺定义库：" + applied);
+                OrdHost.Instance.Message($"{DefinitionLibrary.ConfigVariable} = {applied}（已写入用户级配置变量）");
             };
             form.TopMost = true;
             form.Show();

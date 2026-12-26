@@ -39,10 +39,17 @@ namespace ElevationScale.Ord.Tools
     /// <summary>动态预览图元构造与瞬时绘制。</summary>
     internal static class Preview
     {
-        const uint LeaderColor = 4;
-        const int LeaderStyle = 1;
-        const uint LeaderWeight = 0;
-        const int MemberLimit = 2500;     // TECH-21：单次预览图元上限
+        // LEAD-01：鼠标投影引线
+        public const uint LeaderColor = 4;
+        public const int LeaderStyle = 2;
+        public const uint LeaderWeight = 2;
+        // CL-01：临时显示的逻辑中心线（范围带入的参与标尺、缩短/延长跟随、非构造参数高亮）
+        public const uint CenterlineColor = 5;
+        public const int CenterlineStyle = 2;
+        public const uint CenterlineWeight = 3;
+        // T2-BASE-01：Tool 2 基准十字
+        public const uint BaseCrossColor = 3;
+        const int MemberLimit = RulerMarks.Limit;     // TECH-21：单次预览图元上限
         const double MinTextPx = 3;       // 小于此像素高度的文字无法辨认，不绘制
         const double MinGapPx = 2;
 
@@ -154,8 +161,8 @@ namespace ElevationScale.Ord.Tools
             }
         }
 
-        /// <summary>T2-39 / T2-PREV-03：5 号色、10 号线宽、半臂 15 px 的屏幕固定尺寸十字。</summary>
-        public static IEnumerable<Element> CrossMarkers(IEnumerable<double[]> points, uint color = 5, uint weight = 10, double armPx = 15)
+        /// <summary>T2-39 / T2-PREV-03：3 号色、10 号线宽、半臂 15 px 的屏幕固定尺寸十字。</summary>
+        public static IEnumerable<Element> CrossMarkers(IEnumerable<double[]> points, uint color = BaseCrossColor, uint weight = 10, double armPx = 15)
         {
             var dm = Model;
             foreach (var p in points)
@@ -187,14 +194,13 @@ namespace ElevationScale.Ord.Tools
             yield return Polyline(dm, new[] { tip, At(mid - 5.6 * px, 6 * px), At(mid - 5.6 * px, -6 * px), tip }, 2, 0, 2);
         }
 
-        public static Element Centerline(RulerInstance inst) => Line(Model, inst.Start, inst.End, LeaderColor, LeaderStyle, LeaderWeight);
+        /// <summary>CL-01：标尺逻辑中心线，5 号色、2 号线型、3 号线宽。</summary>
+        public static Element Centerline(RulerInstance inst) => Line(Model, inst.Start, inst.End, CenterlineColor, CenterlineStyle, CenterlineWeight);
 
-        public static Element CenterlineShift(RulerInstance inst, double dL, bool movingIsMax)
+        public static IEnumerable<Element> Centerlines(IEnumerable<RulerInstance> instances)
         {
-            var n = inst.Clone();
-            if (movingIsMax) n.SetRange(inst.CMin, inst.CMax + dL);
-            else n.SetRange(inst.CMin - dL, inst.CMax);
-            return n.Length > 0 ? Centerline(n) : null;
+            if (Model == null) yield break;
+            foreach (var i in instances) yield return Centerline(i);
         }
 
         public static Element Leader(double[] mouse, Axis axis, double[] first)
@@ -285,9 +291,43 @@ namespace ElevationScale.Ord.Tools
         public void Draw(IReadOnlyList<RulerRecord> rulers)
         {
             var first = rulers.FirstOrDefault(r => r?.Instance != null)?.Instance;
-            if (first == null) return;
+            if (first == null) { _layer.Invalidate(); return; }
             _layer.Draw(string.Join(",", rulers.Select(r => r.Instance?.InstanceId)) + "|" + OrdHost.ContentVersion + "|" + Preview.ScaleKey(first.Start),
                 () => Preview.RulerFrames(rulers));
+        }
+    }
+
+    /// <summary>
+    /// MARK-01：所有范围参与标尺的逻辑中心线层。内容键不变时不重新解析范围，也不重建图元。
+    /// </summary>
+    internal sealed class ScopeCenterlines
+    {
+        readonly PreviewLayer _layer = new PreviewLayer();
+        string _key;
+
+        /// <summary>最近一次解析出的中心线实例（已按上限截断）。</summary>
+        public IReadOnlyList<RulerInstance> Instances { get; private set; } = new List<RulerInstance>();
+
+        /// <param name="resolve">返回活动 Model 内需画中心线的实例（已按上限截断）及被截断的条数。</param>
+        public void Draw(string key, Func<(IReadOnlyList<RulerInstance> Instances, int Omitted)> resolve)
+        {
+            if (_key != key)
+            {
+                var (instances, omitted) = resolve();
+                Instances = instances;
+                _key = key;
+                if (omitted > 0)
+                    OrdHost.Instance.Message($"参与运算的标尺共 {instances.Count + omitted} 条，超过预览上限，仅显示其中 {instances.Count} 条的逻辑中心线；执行范围不受影响。");
+            }
+            if (Instances.Count == 0) { _layer.Invalidate(); return; }
+            _layer.Draw(_key, () => Preview.Centerlines(Instances));
+        }
+
+        public void Clear()
+        {
+            _key = null;
+            Instances = new List<RulerInstance>();
+            _layer.Invalidate();
         }
     }
 

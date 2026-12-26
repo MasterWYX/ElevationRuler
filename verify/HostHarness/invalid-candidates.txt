@@ -1,0 +1,55 @@
+# Tool 2: an element without linear geometry (here an arc) on the collected layer stays in the candidate
+# set as "invalid, not excluded". Nothing may read its end points:
+#   - clicking it again (manual exclusion)        -> host crash of 2026-12-26 17:59 (shared cell)
+#   - right click to finish selection, group base -> host crash of 2026-12-26 17:55
+#   - the base cross in the base-elevation stage
+# Dedicated 2D model; the arcs are created first so one of them is the first candidate. One arc is
+# clicked (manual exclusion), the other stays active while selection is finished.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+mkmodel ERInv2D 2d
+keyin MODEL ACTIVE ERInv2D
+wait 4000
+assert-model ERInv2D 2d
+window 39990 39990 40030 40020
+arc 40010 40005 2
+arc 40020 40005 2
+line 40000 40000 0 40000 40010 0
+line 40005 40002 0 40005 40008 0
+keyin ELEVSCALE LINE
+wait 1200
+combo 按图层
+wait 1500
+combo 整组取小坐标端
+wait 600
+state
+assert-candidates 4
+assert-geometryless 2
+dp 40012 40005 0
+wait 800
+assert-tool LineToRulerTool
+assert-excluded 1
+reset
+wait 800
+assert-tool LineToRulerTool
+assert-stage S4
+frames 2
+assert-layer _crosses 2 3 0 10
+reset
+wait 600
+assert-stage SEL
+combo 逐线取小坐标端
+wait 600
+reset
+wait 800
+assert-stage S4
+frames 2
+assert-layer _crosses 4 3 0 10
+dp 40025 40015 0
+wait 800
+assert-stage S5
+frames 2
+assert-tool LineToRulerTool
+keyin CHOOSE ELEMENT
+wait 500
+assert-exited

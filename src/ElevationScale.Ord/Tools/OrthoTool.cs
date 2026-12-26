@@ -42,6 +42,27 @@ namespace ElevationScale.Ord.Tools
         }
 
         protected override bool CanBoxSelect => _ctrl?.Stage == "S1";
+        protected override bool IsManualLocateStage => _ctrl?.Stage == "S1";
+
+        protected override bool ValidateManualLocate(Element el, DgnModelRef rootModelRef, out string reason)
+        {
+            reason = null;
+            if (_ctrl?.Stage != "S1") return true;
+            var snap = OrthoGeometry.ReadInputSnapshot(el, rootModelRef, checkCivil: false);
+            if (snap == null)
+            {
+                reason = Tool7Controller.RejectMessages["V-21-1"].CursorTip;
+                return false;
+            }
+            if (_ctrl.Selected.Any(x => x.Id == snap.Id))
+                return true;
+            var (accepted, errCode) = _ctrl.ValidateCandidate(snap);
+            if (accepted) return true;
+            reason = errCode != null && Tool7Controller.RejectMessages.TryGetValue(errCode, out var pair)
+                ? pair.CursorTip
+                : (snap.IsRulerMember ? "该元素属于高程标尺" : "不支持的元素类型");
+            return false;
+        }
 
         protected override void OnBox(BoxSelector box, Viewport vp)
         {
@@ -172,7 +193,7 @@ namespace ElevationScale.Ord.Tools
             var tplPicker = new TemplateTreePicker();
             tplPicker.LoadCatalog(ElementTemplateService.ReadCatalog);
             tplPicker.SelectedPath = _ctrl.ElementTemplate;
-            tplPicker.SelectedPathChanged += (s, e) => { _ctrl.ElementTemplate = tplPicker.SelectedPath; Remember(); };
+            tplPicker.SelectedPathChanged += (s, e) => Guarded(() => { _ctrl.ElementTemplate = tplPicker.SelectedPath; Remember(); });
             panel.AddCustom("元素模板", tplPicker);
 
             OpenSettingsPanel("线元正交转换", panel);
@@ -204,9 +225,13 @@ namespace ElevationScale.Ord.Tools
             if (!hit.IsBlank)
             {
                 var snap = OrthoGeometry.ReadInputSnapshot(hit.Element, hit.RootModelRef);
-                if (snap != null && _ctrl.TryAcceptCandidate(snap))
-                    _sourceMap[snap.Id] = (hit.Element, hit.RootModelRef);
-                // 拒绝原因已作为结果提示显示，操作说明须恢复为当前阶段。
+                if (snap != null)
+                {
+                    if (_ctrl.ToggleCandidate(snap))
+                        _sourceMap[snap.Id] = (hit.Element, hit.RootModelRef);
+                    else
+                        _sourceMap.Remove(snap.Id);
+                }
                 Host.Prompt(_ctrl.CurrentCursorPrompt());
             }
             return true;
@@ -221,6 +246,7 @@ namespace ElevationScale.Ord.Tools
                 ExitTool();
                 return true;
             }
+            Host.Prompt(_ctrl.CurrentCursorPrompt());
             return true;
         }
 

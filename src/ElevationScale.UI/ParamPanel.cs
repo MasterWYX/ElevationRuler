@@ -21,6 +21,7 @@ namespace ElevationScale.UI
     /// </summary>
     public sealed class ParamPanel : TableLayoutPanel
     {
+        const int EditorMinWidth = 98;
         public event Action Changed;
         public RulerDefinition Current { get; private set; }
 
@@ -41,6 +42,9 @@ namespace ElevationScale.UI
         readonly List<Label> _sections = new List<Label>();
         readonly TextBox _th = new TextBox();
         readonly ComboBox _just = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly List<Control> _allEditors = new List<Control>();
+
+        public IReadOnlyList<Control> AllEditors => _allEditors;
 
         List<TextStyleOption> _styleOptions = new List<TextStyleOption>();
         readonly Dictionary<string, string> _displayToStoredStyle = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -75,7 +79,7 @@ namespace ElevationScale.UI
             ColumnCount = 2;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            Padding = new Padding(6);
+            Padding = new Padding(6, 0, 6, 3);
             ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -184,7 +188,11 @@ namespace ElevationScale.UI
             var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 3, 5, 3) };
             c.EnabledChanged += (s, e) => lbl.Enabled = c.Enabled;
             c.Dock = DockStyle.Fill;
+            int minW = LogicalToDeviceUnits(EditorMinWidth);
+            if (c.MinimumSize.Width < minW)
+                c.MinimumSize = new Size(minW, c.MinimumSize.Height);
             c.Margin = new Padding(0, 2, 0, 2);
+            _allEditors.Add(c);
             Controls.Add(lbl, 0, row);
             Controls.Add(c, 1, row);
         }
@@ -396,6 +404,9 @@ namespace ElevationScale.UI
         public Action<string> ReportStyleIssue { get; set; }
         public double Zoom { get; private set; } = 1;
         PointF _offset;
+        bool _panning;
+        Point _panStart;
+        PointF _panOrigin;
         public bool HasValidPreview => _d != null;
         public double PreviewK => _k;
         public string TypefaceDescription { get; private set; }
@@ -455,6 +466,14 @@ namespace ElevationScale.UI
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Middle)
+            {
+                _panning = true;
+                _panStart = e.Location;
+                _panOrigin = _offset;
+                Cursor = Cursors.SizeAll;
+                return;
+            }
             if (e.Button == MouseButtons.Right)
             {
                 Zoom = 1;
@@ -462,6 +481,26 @@ namespace ElevationScale.UI
                 Invalidate();
             }
             base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (_panning)
+            {
+                _offset = new PointF(_panOrigin.X + (e.X - _panStart.X), _panOrigin.Y + (e.Y - _panStart.Y));
+                Invalidate();
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Middle && _panning)
+            {
+                _panning = false;
+                Cursor = Cursors.Default;
+            }
+            base.OnMouseUp(e);
         }
 
         public void Show(RulerDefinition d, double k = 1.0, bool hasParseError = false)

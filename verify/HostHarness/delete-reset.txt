@@ -1,0 +1,57 @@
+# Run only through HostHarness on an isolated ERTest DGN copy.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1000
+seedruler
+window 9995 9998 10005 10008
+keyin CHOOSE NONE
+keyin ELEVSCALE DELETE
+wait 500
+combo 选择集
+dp 10000 10002.5 0
+wait 300
+state
+reset
+wait 500
+click 确认删除
+wait 1000
+assert-seed-deleted
+assert-tool ScopeTool
+reset
+wait 300
+assert-exited
+# Empty selection exits, including repeated uses of the same command.
+keyin ELEVSCALE DELETE
+wait 300
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE DELETE
+wait 300
+reset
+wait 300
+assert-exited
+# The range branch exits without opening a confirmation dialog.
+keyin ELEVSCALE DELETE
+wait 300
+combo 所有高程标尺
+reset
+wait 300
+assert-exited
+# Other tools share the same data/reset dispatch and cleanup.
+keyin ELEVSCALE EXPLODE
+wait 300
+combo 选择集
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EDIT se
+wait 300
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE DRAW
+wait 300
+keyin CHOOSE ELEMENT
+wait 300
+assert-exited
+state

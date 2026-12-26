@@ -1,0 +1,47 @@
+# Inject stale false Civil flags after actual selection; final deletion boundary
+# must re-read real source rules and preserve the original ID, not a result line.
+# Explicitly select a definition using current active symbology (no WorkSet template dependency).
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+mkmodel ERCivil2D 2d
+keyin MODEL ACTIVE ERCivil2D
+wait 4000
+assert-model ERCivil2D 2d
+window 29995 29995 30030 30020
+keyin CHOOSE NONE
+line 30015 30000 0 30015 30010 0
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 30005 30000 0
+wait 600
+dp 30005 30010 0
+wait 1000
+reset
+wait 600
+source civil 30005 30005
+source ordinary 30015 30005
+ruler-count
+keyin ELEVSCALE LINE
+wait 1000
+pick-definition wyx
+combo 按选择集
+np-set KeepOriginal 0
+drag 30001 29999 0 30019 30011 0
+wait 600
+forget-civil
+reset
+wait 600
+assert-stage S4
+dp 30025 30015 0
+wait 600
+assert-stage S5
+dp 30025 30015 0
+wait 1000
+assert-stage SEL
+assert-created 2
+assert-source civil true
+assert-source ordinary false
+keyin CHOOSE ELEMENT
+wait 500
+assert-exited
+rulers

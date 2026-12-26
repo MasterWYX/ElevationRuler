@@ -1,0 +1,59 @@
+  Determining projects to restore...
+  Restored D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\ElevationScale.Core.Tests.csproj (in 382 ms).
+  Restored D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\ElevationScale.Core.csproj (in 377 ms).
+  Restored D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\ElevationScale.UI.csproj (in 377 ms).
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll
+  ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   119, Skipped:     0, Total:   119, Duration: 244 ms - ElevationScale.Core.Tests.dll (net8.0)
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll (.NETFramework,Version=v4.8)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   156, Skipped:     0, Total:   156, Duration: 20 s - ElevationScale.Core.Tests.dll (net48)
+  Determining projects to restore...
+  Restored D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\ElevationScale.Ord.csproj (in 445 ms).
+  2 of 3 projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Ord -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\bin\ORD2026\Release\ElevationScale.Ord.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.56
+ORD2026 -> D:\WYX-AI Study\ElevationRuler\dist\ORD2026 (ElevationScale.Ord.dll SHA256 0853CF2E5D4C31EE23DF0F7EC2716AFF8BDA286DC6F5EA2B34C8593EDC37E8DB)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Ord -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\bin\ORDCN2025\Release\ElevationScale.Ord.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.65
+ORDCN2025 -> D:\WYX-AI Study\ElevationRuler\dist\ORDCN2025 (ElevationScale.Ord.dll SHA256 9A48D52F94C3EB2E74326FFF98DB3F390382DCEC30767ED6113362F4914E835E)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Ord -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\bin\MS2026\Release\ElevationScale.Ord.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.78
+MS2026 -> D:\WYX-AI Study\ElevationRuler\dist\MS2026 (ElevationScale.Ord.dll SHA256 9124F7F95DD886EC31AD2B3CED483767C0F20B36592A9DAAC6F7A757E984D307)

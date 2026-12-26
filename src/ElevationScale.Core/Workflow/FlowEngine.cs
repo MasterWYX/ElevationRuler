@@ -118,34 +118,3 @@ namespace ElevationScale.Core.Workflow
         }
     }
 }
-
-namespace ElevationScale.Core.Workflow
-{
-    /// <summary>范围类工具的符号提示映射（flows.json → scope_prompts）。</summary>
-    public static class ScopePrompts
-    {
-        public static string Resolve(string toolKey, string symbol, string json = null)
-        {
-            if (symbol == null || symbol.StartsWith("V-") || symbol.StartsWith("T")) return symbol;
-            var root = (System.Collections.Generic.Dictionary<string, object>)MiniJson.Parse(json ?? FlowEngineResource.Text);
-            var map = (System.Collections.Generic.Dictionary<string, object>)((System.Collections.Generic.Dictionary<string, object>)root["scope_prompts"])[toolKey];
-            return map.TryGetValue(symbol, out var v) ? (string)v : symbol;
-        }
-    }
-
-    static class FlowEngineResource
-    {
-        static string _t;
-        public static string Text
-        {
-            get
-            {
-                if (_t != null) return _t;
-                var asm = System.Reflection.IntrospectionExtensions.GetTypeInfo(typeof(FlowEngine)).Assembly;
-                foreach (var n in asm.GetManifestResourceNames())
-                    if (n.EndsWith("flows.json")) using (var r = new System.IO.StreamReader(asm.GetManifestResourceStream(n))) return _t = r.ReadToEnd();
-                throw new System.IO.FileNotFoundException("flows.json");
-            }
-        }
-    }
-}

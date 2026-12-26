@@ -1,0 +1,110 @@
+# Start each tool without selecting or modifying anything, then right-click.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1000
+rulers
+keyin CHOOSE NONE
+keyin ELEVSCALE MANAGER
+wait 500
+assert-manager-open
+view-rightclick
+wait 300
+assert-manager-open
+close-manager
+wait 300
+assert-exited
+keyin ELEVSCALE LINE
+wait 300
+assert-tool LineToRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE DRAW
+wait 300
+assert-tool DrawRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EDIT se
+wait 300
+assert-tool EditRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EDIT br
+wait 300
+assert-tool EditRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EDIT in
+wait 300
+assert-tool EditRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EDIT cp
+wait 300
+assert-tool EditRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EDIT np
+wait 300
+assert-tool EditRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EDIT od
+wait 300
+assert-tool EditRulerTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE SYNC
+wait 300
+assert-tool ScopeTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE REPLACE
+wait 300
+assert-tool ScopeTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE DELETE
+wait 300
+assert-tool ScopeTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE ORTHO
+wait 300
+assert-tool OrthoTool
+reset
+wait 300
+assert-exited
+keyin ELEVSCALE EXPLODE
+wait 300
+assert-tool ScopeTool
+reset
+wait 300
+assert-exited
+# Esc and replacing an installed tool exercise deferred and host-driven cleanup.
+keyin ELEVSCALE DRAW
+wait 300
+assert-tool DrawRulerTool
+front
+key Escape
+wait 300
+assert-exited
+keyin ELEVSCALE LINE
+wait 300
+assert-tool LineToRulerTool
+keyin ELEVSCALE DRAW
+wait 300
+assert-tool DrawRulerTool
+reset
+wait 300
+assert-exited
+state

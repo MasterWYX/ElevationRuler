@@ -33,14 +33,13 @@ namespace ElevationScale.Core
             }
             foreach (var se in subs) for (int i = 1; i < se.Count; i++) if (Dot(Sub(se[i], se[i - 1]), u) <= tBase) return Err("V-21-5");
 
-            Axis axis; int sign;
-            if (mode == null) { axis = AutoAxis.Resolve(d[0], d[1], d[2], is3D).Value; sign = d[(int)axis] >= 0 ? 1 : -1; } // R-02：沿原走向
-            else { axis = mode.Value; sign = 1; }
-            if (switchDirection) sign = -sign;                                                                            // “切换方向”
+            Axis axis; int baseSign;
+            if (mode == null) { axis = AutoAxis.Resolve(d[0], d[1], d[2], is3D).Value; baseSign = d[(int)axis] >= 0 ? 1 : -1; } // R-02：沿原走向
+            else { axis = mode.Value; baseSign = 1; }
 
             var lens = subs.Select(se => Enumerable.Range(1, se.Count - 1).Select(i => Dist(se[i - 1], se[i])).ToList()).ToList();
             double total = lens.Sum(l => l.Sum());
-            var dir = new double[3]; dir[(int)axis] = sign;
+            var dir = new double[3]; dir[(int)axis] = baseSign;
             double[] basePt; double off;
             if (anchor == Anchor.Start) { basePt = S; off = 0; }
             else if (anchor == Anchor.End) { basePt = E; off = total; }
@@ -53,7 +52,17 @@ namespace ElevationScale.Core
                 foreach (double l in lens[s]) { acc += l; r.Add(org.Select((x, k) => x + dir[k] * acc).ToArray()); }
                 outList.Add(r);
             }
-            return new OrthoResult { Axis = axis, Sign = sign, Length = total, SubElements = outList };
+
+            int finalSign = baseSign;
+            if (switchDirection)
+            {
+                // “切换方向”：保持正交化后的空间位置不变，仅将新线元的矢量走向（起终点及子段顺序）反转
+                finalSign = -baseSign;
+                outList.Reverse();
+                for (int i = 0; i < outList.Count; i++)
+                    outList[i].Reverse();
+            }
+            return new OrthoResult { Axis = axis, Sign = finalSign, Length = total, SubElements = outList };
         }
 
         static double[] PointAt(IList<IList<double[]>> subs, List<List<double>> lens, double s)

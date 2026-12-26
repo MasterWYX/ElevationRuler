@@ -1,0 +1,91 @@
+# Civil 线元判定回归：仅通过 HostHarness 在隔离的 ERTest DGN 副本（2D Model）上运行。
+# 判定口径：图元上带有土木规则即为 Civil；与图层、特征定义无关。
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+mkmodel ERCivil2D 2d
+keyin MODEL ACTIVE ERCivil2D
+wait 4000
+assert-model ERCivil2D 2d
+window 19990 19990 20095 20035
+civilmark
+colors
+# A) 普通线元，随后为其创建土木规则
+line 20000 20000 0 20000 20010 0
+# B) 始终保持普通的线元
+line 20015 20000 0 20015 20010 0
+# C) 土木线元（两点间直线），保留规则
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20005 20000 0
+wait 600
+dp 20005 20010 0
+wait 1000
+reset
+wait 600
+# D) 第二条土木线元，随后移除规则
+keyin GEOMETRY LINE PLACE BETWEENTWOPOINTS
+wait 2000
+dp 20010 20000 0
+wait 600
+dp 20010 20010 0
+wait 1000
+reset
+wait 600
+civil
+assert-civil 20000 20005 false
+assert-civil 20015 20005 false
+assert-civil 20005 20005 true
+assert-civil 20010 20005 true
+keyin GEOMETRY ELEMENT RULES REMOVE
+wait 2000
+dp 20010 20005 0
+wait 1000
+dp 20022 20005 0
+wait 1000
+reset
+wait 600
+assert-civil 20010 20005 false
+assert-civil 20005 20005 true
+keyin GEOMETRY CIVILRULES CREATE
+wait 2000
+dp 20000 20005 0
+wait 1000
+dp 20022 20015 0
+wait 1000
+reset
+wait 600
+assert-civil 20000 20005 true
+assert-civil 20015 20005 false
+# E) 普通 MicroStation 复合链：不带土木规则
+chain 20030 20000 20030 20010 20040 20010
+assert-civil 20035 20005 false
+# F) 交点法土木复合元素（路线）：复合元素本身只带 ReadOnlyLinearComplex_Presentation，也应判为 Civil
+civilmark
+keyin GEOMETRY COMPLEX CREATE BYPI
+wait 2500
+dp 20050 20000 0
+wait 800
+dp 20050 20010 0
+wait 800
+dp 20060 20010 0
+wait 800
+reset
+wait 1200
+dp 20090 20030 0
+wait 1200
+reset
+wait 800
+civil
+assert-civil-type ComplexString true
+# G) 移除复合元素的规则后观察（仅记录，不作断言）
+keyin GEOMETRY ELEMENT RULES REMOVE
+wait 2000
+dp 20050 20003 0
+wait 1000
+dp 20090 20030 0
+wait 1000
+reset
+wait 600
+civil-at 20055 20005
+civil-at 20050 20005
+civil-at 20055 20010

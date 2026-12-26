@@ -51,11 +51,22 @@ public class EditTests
 public class OrthoTests
 {
     static IList<IList<double[]>> One(params double[][] p) => new List<IList<double[]>> { p.ToList() };
-    [Fact] public void R02_AutoKeepsSign()
+    [Fact] public void R02_AutoKeepsSign_AndSwitchDirectionReversesStartEndWithoutFlippingSide()
     {
-        var r = OrthoConverter.Convert(One(new[] { 10.0, 0, 0 }, new[] { 2.0, 1, 0 }), null, Anchor.Start, false, false, 0.001);
-        Assert.Null(r.Error); Assert.Equal(Axis.X, r.Axis); Assert.Equal(-1, r.Sign);
-        Assert.Equal(1, OrthoConverter.Convert(One(new[] { 10.0, 0, 0 }, new[] { 2.0, 1, 0 }), null, Anchor.Start, true, false, 0.001).Sign);
+        var rOff = OrthoConverter.Convert(One(new[] { 0.0, 0, 0 }, new[] { 6.0, 8.0, 0 }), null, Anchor.Start, false, false, 0.001);
+        Assert.Null(rOff.Error);
+        Assert.Equal(Axis.Y, rOff.Axis);
+        Assert.Equal(1, rOff.Sign);
+        Assert.Equal(new[] { 0.0, 0.0, 0.0 }, rOff.SubElements[0][0]);
+        Assert.Equal(new[] { 0.0, 10.0, 0.0 }, rOff.SubElements[0][1]);
+
+        // 勾选“切换方向”：空间位置仍为 (0,0)-(0,10)，但新线元从 (0,10) 指向 (0,0)
+        var rOn = OrthoConverter.Convert(One(new[] { 0.0, 0, 0 }, new[] { 6.0, 8.0, 0 }), null, Anchor.Start, true, false, 0.001);
+        Assert.Null(rOn.Error);
+        Assert.Equal(Axis.Y, rOn.Axis);
+        Assert.Equal(-1, rOn.Sign);
+        Assert.Equal(new[] { 0.0, 10.0, 0.0 }, rOn.SubElements[0][0]);
+        Assert.Equal(new[] { 0.0, 0.0, 0.0 }, rOn.SubElements[0][1]);
     }
     [Fact] public void Collinear() =>
         Assert.Equal("V-21-2", OrthoConverter.Convert(One(new[] { 0.0, 0, 0 }, new[] { 5, 0.006, 0 }, new[] { 10.0, 0, 0 }), Axis.X, Anchor.Start, false, false, 0.001).Error);
