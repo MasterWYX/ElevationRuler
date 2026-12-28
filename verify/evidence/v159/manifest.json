@@ -1,0 +1,49 @@
+{
+  "fileVersion": "1.4.3.159",
+  "change": "Manager right pane: column width follows label text; vertical scroll bar when the screen is too short",
+  "modules": {
+    "ElevationScale.Core.dll": "23689C4457F8D01C37F1B965B85DCA3A31344182B03B17B3D8E912FA2A05F519",
+    "ElevationScale.Ord.dll": "805D8863D36FAFA20BB6716F307FF46C9EF57172B811C8ABCD177715D1B4D432",
+    "ElevationScale.UI.dll": "969A8658F105C762FD92509F7DA9029BCAC620E377F05801306AFBC69EBEFA52"
+  },
+  "tests": {
+    "net8": 119,
+    "net48": 163,
+    "newUiTests": 7,
+    "buildLog": {
+      "file": "build.log",
+      "sha256": "9579F0E82D39AB40C657B6F57ADB23AD3FDBC7E2C630530F90F3267C3C6FBD39"
+    }
+  },
+  "host": {
+    "product": "ORDUC 2025, isolated process on a drawing copy, DPI 96, Segoe UI 9pt",
+    "v158": {
+      "log": "manager-layout-v158.log",
+      "sha256": "942505B5E1C2CBF0D4C173D820286B9D081C5A99790D263604E43C99DB69F5EE",
+      "screenshot": "manager-layout-v158.png",
+      "failed": 1,
+      "result": "FAIL assert-manager-layout dpi=96 font='Segoe UI' 9pt form=436x607 pane=234x520 columns=126,96 editorCell=132..228 editors=16 outside=[TextBox 132..230, TextBox 132..230, TextBox 132..230, TextBox 132..230, TemplateTreePicker 132..230, ComboBox 132..230, TextB"
+    },
+    "v159": {
+      "log": "manager-layout-v159.log",
+      "sha256": "103ED2111C3D7464610B4CE9DF47618DECA45872611A25F4B4A6F32AE0038768",
+      "screenshot": "manager-layout-v159.png",
+      "failed": 0,
+      "result": "PASS assert-manager-layout dpi=96 font='Segoe UI' 9pt form=438x607 pane=236x520 columns=126,98 editorCell=132..230 editors=16 outside=[] lastFrameInside=True vscroll=False hscroll=False"
+    }
+  },
+  "fontDpiMatrix": {
+    "file": "layout-matrix.log",
+    "sha256": "13619FE1A6DAF47ECF72340684B8017F1229975A40820F363FC355C5ED2E3519",
+    "combinations": 15,
+    "defectiveV158": 7,
+    "defectiveV159": 0,
+    "note": "DPI 120 and 144 are simulated in a DPI-unaware process"
+  },
+  "notVerified": [
+    "physical 1920x1080 display",
+    "ORD 2026 and MicroStation 2026",
+    "the five v158 host regressions were not rerun"
+  ],
+  "userFiles": "Library XML and Personal.ucf hashes unchanged. Desktop test.dgn was written at 11:48:27 during the first v159 host run; it is held open only by the user's own ORD session (PID 17572). A repeated, monitored run opened only the copy and left it unwritten."
+}

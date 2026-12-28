@@ -333,9 +333,12 @@ namespace ElevationScale.UI
                 + _export.Width + _export.Margin.Horizontal
                 + _libraryPathButton.Width + _libraryPathButton.Margin.Horizontal;
             int fixedLeftW = _leftPanel.Padding.Horizontal + leftContentW;
-            int rightColW = LogicalToDeviceUnits(242);
+            // 右栏宽度取决于标签文字宽度（随界面字体变化），不能写死。
+            int rightColW = Math.Max(LogicalToDeviceUnits(242), _rightPanel.Padding.Horizontal + _params.RequiredWidth);
             int targetClientW = fixedLeftW + _split.SplitterWidth + rightColW;
 
+            _params.AutoScroll = false;
+            _params.AutoScrollMinSize = Size.Empty;
             ClientSize = new Size(targetClientW, ClientSize.Height);
             _split.IsSplitterFixed = true;
             _split.Panel1MinSize = fixedLeftW;
@@ -357,11 +360,10 @@ namespace ElevationScale.UI
             if (targetClientH + chromeH > maxOuterH)
             {
                 targetClientH = Math.Max(LogicalToDeviceUnits(360), maxOuterH - chromeH);
+                // 滚动条占用右栏宽度，须另外留出。表格内的控件不参与自动滚动范围计算，须显式给出内容高度。
+                targetClientW += SystemInformation.VerticalScrollBarWidth;
                 _params.AutoScroll = true;
-            }
-            else
-            {
-                _params.AutoScroll = false;
+                _params.AutoScrollMinSize = new Size(0, paramContentH);
             }
 
             ClientSize = new Size(targetClientW, targetClientH);

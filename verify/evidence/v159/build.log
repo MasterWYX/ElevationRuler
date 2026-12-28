@@ -1,0 +1,27 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Core.Tests -> D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net48\ElevationScale.Core.Tests.dll (.NETFramework,Version=v4.8)
+Test run for D:\WYX-AI Study\ElevationRuler\tests\ElevationScale.Core.Tests\bin\Release\net8.0\ElevationScale.Core.Tests.dll (.NETCoreApp,Version=v8.0)
+A total of 1 test files matched the specified pattern.
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   119, Skipped:     0, Total:   119, Duration: 657 ms - ElevationScale.Core.Tests.dll (net8.0)
+
+Passed!  - Failed:     0, Passed:   163, Skipped:     0, Total:   163, Duration: 40 s - ElevationScale.Core.Tests.dll (net48)
+  Determining projects to restore...
+  Restored D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\ElevationScale.Ord.csproj (in 590 ms).
+  2 of 3 projects are up-to-date for restore.
+  ElevationScale.Core -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Core\bin\Release\netstandard2.0\ElevationScale.Core.dll
+  ElevationScale.UI -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.UI\bin\Release\net48\ElevationScale.UI.dll
+  ElevationScale.Ord -> D:\WYX-AI Study\ElevationRuler\src\ElevationScale.Ord\bin\ORDCN2025\Release\ElevationScale.Ord.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:07.13
+ORDCN2025 -> D:\WYX-AI Study\ElevationRuler\dist\ORDCN2025 (ElevationScale.Ord.dll SHA256 805D8863D36FAFA20BB6716F307FF46C9EF57172B811C8ABCD177715D1B4D432)

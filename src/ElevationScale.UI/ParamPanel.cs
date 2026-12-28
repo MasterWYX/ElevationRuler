@@ -79,7 +79,8 @@ namespace ElevationScale.UI
             ColumnCount = 2;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            Padding = new Padding(6, 0, 6, 3);
+            int side = LogicalToDeviceUnits(6);
+            Padding = new Padding(side, 0, side, 3);
             ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -145,6 +146,26 @@ namespace ElevationScale.UI
                 string disp = o.DisplayLabel(dupNames.Contains(o.StyleName));
                 _displayToStoredStyle[disp] = o.StoredKey;
                 _tstyle.Items.Add(disp);
+            }
+        }
+
+        /// <summary>
+        /// 不裁切任何输入框所需的最小宽度。标签宽度随界面字体变化，输入框有最小宽度，
+        /// 宿主须按此值确定右栏宽度，否则输入框会越出右边界、右侧边框被裁掉。
+        /// </summary>
+        public int RequiredWidth
+        {
+            get
+            {
+                int labels = 0, editors = 0, headings = 0;
+                foreach (Control c in Controls)
+                {
+                    int w = c.Margin.Horizontal + (c is Label ? c.PreferredSize.Width : c.MinimumSize.Width);
+                    if (GetColumnSpan(c) > 1) headings = Math.Max(headings, w);
+                    else if (GetColumn(c) == 0) labels = Math.Max(labels, w);
+                    else editors = Math.Max(editors, w);
+                }
+                return Padding.Horizontal + Math.Max(headings, labels + editors);
             }
         }
 

@@ -284,7 +284,70 @@ public class Tool1ManagerWinFormsTests
                 Assert.Equal(expectedWidth, ed.Width);
                 Assert.Equal(expectedRight, ed.Right);
             }
+            AssertParameterPaneIntact(form);
         }
+    }
+
+    // 右栏宽度曾写死：界面字体使标签变宽时输入框越出右边界，右侧边框被裁掉并压住分组框线。
+    [Theory]
+    [InlineData("Segoe UI", 9f)]
+    [InlineData("Microsoft YaHei UI", 9f)]
+    [InlineData("SimSun", 9f)]
+    [InlineData("Tahoma", 9f)]
+    [InlineData("Tahoma", 11.25f)]
+    [InlineData("Microsoft Sans Serif", 13.5f)]
+    public void ParameterEditorsKeepTheirBordersForAnyUiFont(string family, float points)
+    {
+        using (var font = new Font(family, points))
+        using (var form = new ManagerForm(SampleLib()) { ShowInTaskbar = false, Opacity = 0, Font = font })
+        {
+            form.Show();
+            Application.DoEvents();
+            Assert.False(form.Parameters.VerticalScroll.Visible);
+            AssertParameterPaneIntact(form);
+        }
+    }
+
+    [Fact]
+    public void ParameterPaneScrollsInsteadOfClippingOnAShortScreen()
+    {
+        for (float points = 12f; points <= 96f; points += 2f)
+            using (var font = new Font("Segoe UI", points))
+            using (var form = new ManagerForm(SampleLib()) { ShowInTaskbar = false, Opacity = 0, Font = font })
+            {
+                form.Show();
+                Application.DoEvents();
+                var pane = form.Parameters;
+                if (!pane.AutoScroll) continue;
+
+                Assert.True(pane.VerticalScroll.Visible);
+                Assert.True(form.Height <= Screen.FromControl(form).WorkingArea.Height);
+                AssertParameterPaneIntact(form);
+                pane.AutoScrollPosition = new Point(0, int.MaxValue / 2);
+                Application.DoEvents();
+                Assert.True(pane.JustificationCombo.Bottom + 4 <= pane.ClientSize.Height - 1);
+                return;
+            }
+        Assert.Fail("No font size made the manager taller than the screen.");
+    }
+
+    static void AssertParameterPaneIntact(ManagerForm form)
+    {
+        var pane = form.Parameters;
+        int[] columns = pane.GetColumnWidths();
+        int cellLeft = pane.Padding.Left + columns[0], cellRight = cellLeft + columns[1];
+        Assert.Equal(pane.ClientSize.Width - pane.Padding.Right, cellRight);
+        Assert.False(pane.HorizontalScroll.Visible);
+        foreach (var editor in pane.AllEditors)
+        {
+            Assert.True(editor.Width >= editor.MinimumSize.Width, $"{editor.GetType().Name} narrower than its minimum");
+            Assert.True(editor.Left >= cellLeft && editor.Right <= cellRight,
+                $"{editor.GetType().Name} {editor.Bounds} leaves its cell {cellLeft}..{cellRight}");
+        }
+        foreach (var label in pane.Controls.OfType<Label>())
+            Assert.True(label.Right <= (pane.GetColumnSpan(label) > 1 ? cellRight : cellLeft), $"'{label.Text}' overlaps the editor column");
+        // 末组框线在最后一个输入框下方 4 像素处，须落在面板内。
+        Assert.True(pane.VerticalScroll.Visible || pane.JustificationCombo.Bottom + 4 <= pane.ClientSize.Height - 1);
     }
 
     [Fact]

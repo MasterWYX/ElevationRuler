@@ -1,4 +1,4 @@
-# ElevationRuler — 高程标尺功能模块（V1.4.3 / v158）
+# ElevationRuler — 高程标尺功能模块（V1.4.3 / v159）
 
 当前交付：[PRD](./docs/高程标尺模块_PRD_开发基线_V1.4.3.docx) · [开发交付清单](./docs/高程标尺模块_开发交付清单_V1.4.3.docx) · [验收用例](./docs/高程标尺模块_验收用例执行表_V1.4.3.xlsx) · [追溯矩阵](./docs/高程标尺模块_追溯矩阵_V1.4.3.csv) · [交互原型](./docs/高程标尺模块_交互原型_V1.4.3.html) · [完成度与性能报告](./docs/各工具完成度报告_V1.4.3.md)。
 
@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 `build.ps1` 将依次执行：
-1. `dotnet test`（`net8.0` 119 项 + `net48` 156 项 = **275 次测试执行**）；
+1. `dotnet test`（`net8.0` 119 项 + `net48` 163 项 = **282 次测试执行**）；
 2. 默认只构建 **ORDUC 2025**（工程标识 `ORDCN2025`），输出到 `dist\ORDCN2025`。`dist` 仅保留中国版。需要兼容性验证时在 PowerShell 中执行 `.\build.ps1 -Hosts ORDCN2025,ORD2026,MS2026`，其他宿主输出到 `bin\compat\<HostFlavor>`。均为 `Release | x64`，不分发 Bentley 宿主 DLL。
 
 项目复盘：[高程标尺经验教训与可复用规则](./docs/高程标尺经验教训与可复用规则.md)。
@@ -97,6 +97,12 @@ Tool 2 列举图层时需要先确认句柄有效（`Host/Levels.cs`），避免
 
 手选与范围带入的标尺均显示 **5 号色、2 号线型、3 号线宽逻辑中心线**；手选另保留 **7 号色外框**。完整实时预览示例不重复画线。缩短或延长画结果位置，其他画原位。只显示活动 Model，显示上限 2500，不限制执行数量。
 
+### 管理器右栏边框被裁切（v159）
+
+右栏宽度原先写死，标签宽度却随系统界面字体变化：字体稍宽时输入框越出右边界，右侧边框被裁掉并压住分组框线。右栏现按“最宽标签 + 输入框最小宽度”确定宽度（`ParamPanel.RequiredWidth`）。屏幕高度不足时参数区原先被直接截断且没有滚动条，现出现滚动条并另留其宽度。
+
+`verify/HostHarness/manager-layout.txt` 在宿主内检查 16 个输入框都在各自单元格内；`verify/LayoutProbe` 按界面字体与 DPI 渲染管理器并逐像素检查分组框线（96 以外的 DPI 为模拟）。结果见 [v159 验证清单](./verify/evidence/v159/manifest.json)。未在 1920×1080 实体显示器上目视确认。
+
 ## 4. 完成度与验证证据报告
 
-[V1.4.3 各工具完成度报告](./docs/各工具完成度报告_V1.4.3.md) · [v158 验证清单](./verify/evidence/v158/manifest.json)。ORDUC 2025 五组专项 105/105，不等于全量验收。旧版交付资料不再作为当前使用依据。
+[V1.4.3 各工具完成度报告](./docs/各工具完成度报告_V1.4.3.md) · [v158 验证清单](./verify/evidence/v158/manifest.json)。ORDUC 2025 五组专项 105/105，不等于全量验收。旧版交付资料不再作为当前使用依据。v159 只改管理器布局，五组专项未重跑。

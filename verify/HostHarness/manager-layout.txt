@@ -1,0 +1,11 @@
+# Tool 1: every input box in the right pane keeps its full border in the host's own DPI and UI font.
+# The right column used to have a fixed width; wider label text pushed the boxes past the right edge.
+keyin MDL LOAD ElevationScale.Ord.dll
+wait 1500
+keyin ELEVSCALE MANAGER
+wait 2000
+assert-manager-open
+assert-manager-layout
+shot ManagerForm %OUT%\manager-layout.png
+close-manager
+wait 600

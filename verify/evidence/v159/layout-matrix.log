@@ -1,0 +1,42 @@
+Manager right pane: editors inside their table cell and section frames complete, per UI font and DPI.
+DPI other than 96 is simulated in a DPI-unaware process (WinForms device DPI overridden, font enlarged to match).
+Bad = number of editors/labels/frames with a defect; Cols = label column, editor column (px).
+
+##### v158 (1.4.3.158)
+Font                 Dpi Form    Cols    Scroll      Bad Why
+----                 --- ----    ----    ------      --- ---
+Segoe UI              96 436x607 126,96  False/False 16  overflows cell 132..228
+Segoe UI             120 540x693 156,124 False/False 0
+Segoe UI             144 646x799 186,153 False/False 0
+Microsoft YaHei UI    96 436x603 121,101 False/False 0
+Microsoft YaHei UI   120 540x684 150,130 False/False 0
+Microsoft YaHei UI   144 646x779 178,161 False/False 0
+SimSun                96 436x573 121,101 False/False 0
+SimSun               120 540x641 150,130 False/False 0
+SimSun               144 646x716 178,161 False/False 0
+Tahoma                96 436x584 132,90  False/False 19  outside pane; overflows cell 138..228 | TextBox at  touches frame | right edge Npx missing; ComboBox at  touches frame | ComboBox at  touches
+                                                         frame
+Tahoma               120 540x663 163,117 False/False 19  overflows cell 169..286 | TextBox at  touches frame | ComboBox at  touches frame
+Tahoma               144 646x739 195,144 False/False 16  overflows cell 201..345
+Microsoft Sans Serif  96 436x575 132,90  False/False 19  outside pane; overflows cell 138..228 | TextBox at  touches frame | right edge Npx missing; ComboBox at  touches frame | ComboBox at  touches
+                                                         frame
+Microsoft Sans Serif 120 540x634 163,117 False/False 19  overflows cell 169..286 | TextBox at  touches frame | ComboBox at  touches frame
+Microsoft Sans Serif 144 646x720 195,144 False/False 16  overflows cell 201..345
+##### v159 (1.4.3.159)
+Font                 Dpi Form    Cols    Scroll      Bad Why
+----                 --- ----    ----    ------      --- ---
+Segoe UI              96 438x607 126,98  False/False 0
+Segoe UI             120 542x693 156,122 False/False 0
+Segoe UI             144 646x799 186,147 False/False 0
+Microsoft YaHei UI    96 436x603 121,101 False/False 0
+Microsoft YaHei UI   120 540x684 150,126 False/False 0
+Microsoft YaHei UI   144 646x779 178,155 False/False 0
+SimSun                96 436x573 121,101 False/False 0
+SimSun               120 540x641 150,126 False/False 0
+SimSun               144 646x716 178,155 False/False 0
+Tahoma                96 444x584 132,98  False/False 0
+Tahoma               120 549x663 163,122 False/False 0
+Tahoma               144 655x739 195,147 False/False 0
+Microsoft Sans Serif  96 444x575 132,98  False/False 0
+Microsoft Sans Serif 120 549x634 163,122 False/False 0
+Microsoft Sans Serif 144 655x720 195,147 False/False 0

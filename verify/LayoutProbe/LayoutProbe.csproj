@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <PluginDir Condition="'$(PluginDir)' == ''">..\..\dist\ORDCN2025</PluginDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="ElevationScale.Core"><HintPath>$(PluginDir)\ElevationScale.Core.dll</HintPath></Reference>
+    <Reference Include="ElevationScale.UI"><HintPath>$(PluginDir)\ElevationScale.UI.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

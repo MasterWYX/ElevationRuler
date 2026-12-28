@@ -326,6 +326,7 @@ namespace ERHarness
                 case "manager-apply": ManagerApply(a[1], bool.Parse(a[2])); break;
                 case "assert-library": AssertLibrary(a[1], int.Parse(a[2])); break;
                 case "assert-manager-library": AssertManagerLibrary(a[1], int.Parse(a[2])); break;
+                case "assert-manager-layout": AssertManagerLayout(); break;
                 case "assert-usercfg": AssertUserConfig(a[1], a[2]); break;
                 case "pickbench": PickBench(rest); break;
                 case "text": SetText(a[1], a[2]); break;
@@ -1029,6 +1030,29 @@ namespace ERHarness
                 .GetField("_lib", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
             bool ok = SameFile(lib.Path, file) && lib.Definitions.Count == count;
             Log($"  {(ok ? "PASS" : "FAIL")} assert-manager-library expected={Path.GetFileName(file)}/{count} actual={lib.Path} definitions={lib.Definitions.Count} title='{form.Text}'");
+        }
+
+        /// <summary>
+        /// assert-manager-layout：右栏每个输入框都在自己的单元格内（否则右侧边框被裁掉并压住分组框线），
+        /// 末组框线在面板内，没有水平滚动条。同时记录宿主实际使用的 DPI 与界面字体。
+        /// </summary>
+        void AssertManagerLayout()
+        {
+            var form = OpenManager();
+            if (form == null) { Log("  FAIL assert-manager-layout: manager is not open"); return; }
+            var pane = form.Parameters;
+            int[] columns = pane.GetColumnWidths();
+            int cellLeft = pane.Padding.Left + columns[0], cellRight = cellLeft + columns[1];
+            var outside = pane.AllEditors
+                .Where(e => e.Left < cellLeft || e.Right > cellRight || e.Width < e.MinimumSize.Width)
+                .Select(e => $"{e.GetType().Name} {e.Left}..{e.Right}").ToList();
+            bool lastFrame = pane.VerticalScroll.Visible || pane.JustificationCombo.Bottom + 4 <= pane.ClientSize.Height - 1;
+            bool ok = outside.Count == 0 && lastFrame && !pane.HorizontalScroll.Visible
+                && cellRight <= pane.ClientSize.Width - pane.Padding.Right;
+            Log($"  {(ok ? "PASS" : "FAIL")} assert-manager-layout dpi={form.DeviceDpi} font='{form.Font.Name}' {form.Font.SizeInPoints}pt"
+                + $" form={form.Width}x{form.Height} pane={pane.ClientSize.Width}x{pane.ClientSize.Height} columns={columns[0]},{columns[1]}"
+                + $" editorCell={cellLeft}..{cellRight} editors={pane.AllEditors.Count} outside=[{string.Join(", ", outside)}]"
+                + $" lastFrameInside={lastFrame} vscroll={pane.VerticalScroll.Visible} hscroll={pane.HorizontalScroll.Visible}");
         }
 
         /// <summary>assert-usercfg 变量 值：暂存的用户配置文件中该变量恰有一行且取值正确，其余各行原样保留，编码不变。</summary>
